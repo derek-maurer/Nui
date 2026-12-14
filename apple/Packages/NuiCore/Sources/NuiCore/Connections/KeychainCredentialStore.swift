@@ -8,14 +8,50 @@ public protocol SecretDataStore: Sendable {
 }
 
 public struct KeychainCredentialStore: SecretDataStore {
-    private let service: String
+    /// The keychain service is a persistence contract: changing it makes
+    /// existing credentials invisible to updated builds. Legacy services are
+    /// read and copied forward once so renamed builds keep their connections.
+    public static let defaultLegacyServices = [
+        "com.morphdev.OpenNativeUI.native-secrets",
+    ]
 
-    public init(service: String = "com.morphdev.OpenNativeUI.native-secrets") {
+    private let service: String
+    private let legacyServices: [String]
+
+    public init(
+        service: String = "com.morphdev.nui.native-secrets",
+        legacyServices: [String] = KeychainCredentialStore.defaultLegacyServices
+    ) {
         self.service = service
+        self.legacyServices = legacyServices
     }
 
     public func read(key: String) throws -> Data? {
-        var query = baseQuery(key: key)
+        if let data = try readRaw(key: key, service: service) {
+            return data
+        }
+        for legacy in legacyServices {
+            guard let data = try? readRaw(key: key, service: legacy) else { continue }
+            // Copy forward so later launches do not depend on the legacy item.
+            try? writeRaw(data, key: key, service: service)
+            return data
+        }
+        return nil
+    }
+
+    public func write(_ data: Data, key: String) throws {
+        try writeRaw(data, key: key, service: service)
+    }
+
+    public func delete(key: String) throws {
+        try deleteRaw(key: key, service: service)
+        for legacy in legacyServices {
+            try? deleteRaw(key: key, service: legacy)
+        }
+    }
+
+    private func readRaw(key: String, service: String) throws -> Data? {
+        var query = baseQuery(key: key, service: service)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -31,8 +67,8 @@ public struct KeychainCredentialStore: SecretDataStore {
         }
     }
 
-    public func write(_ data: Data, key: String) throws {
-        let query = baseQuery(key: key)
+    private func writeRaw(_ data: Data, key: String, service: String) throws {
+        let query = baseQuery(key: key, service: service)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
@@ -54,14 +90,14 @@ public struct KeychainCredentialStore: SecretDataStore {
         }
     }
 
-    public func delete(key: String) throws {
-        let status = SecItemDelete(baseQuery(key: key) as CFDictionary)
+    private func deleteRaw(key: String, service: String) throws {
+        let status = SecItemDelete(baseQuery(key: key, service: service) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw keychainError(status)
         }
     }
 
-    private func baseQuery(key: String) -> [String: Any] {
+    private func baseQuery(key: String, service: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

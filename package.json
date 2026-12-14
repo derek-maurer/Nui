@@ -1,0 +1,16 @@
+{
+  "name": "nui-tooling",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local test tooling for Nui",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "mock:openwebui": "node apple/Scripts/mock-openwebui.mjs"
+  },
+  "devDependencies": {
+    "ws": "^8.23.2"
+  }
+}

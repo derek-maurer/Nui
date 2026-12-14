@@ -63,7 +63,7 @@ final class HermesGatewayOAuthTests: XCTestCase {
         let url = try HermesGatewayOAuthClient(session: session()).authorizationURL(
             metadata: metadata(),
             clientID: "client-1",
-            redirectURI: "opennativeui://gateway-auth",
+            redirectURI: "nui://gateway-auth",
             state: "state-1",
             codeVerifier: verifier,
             scopes: ["gateway.read", "gateway.write"]
@@ -98,7 +98,7 @@ final class HermesGatewayOAuthTests: XCTestCase {
             _ = try await client.exchange(
                 metadata: metadata(),
                 clientID: "client-1",
-                redirectURI: "opennativeui://gateway-auth",
+                redirectURI: "nui://gateway-auth",
                 code: "code-1",
                 codeVerifier: "verifier",
                 state: "wrong",
@@ -114,7 +114,7 @@ final class HermesGatewayOAuthTests: XCTestCase {
         let tokens = try await client.exchange(
             metadata: metadata(),
             clientID: "client-1",
-            redirectURI: "opennativeui://gateway-auth",
+            redirectURI: "nui://gateway-auth",
             code: "code-1",
             codeVerifier: "verifier",
             state: "state-1",
@@ -190,7 +190,7 @@ final class HermesGatewayOAuthTests: XCTestCase {
         let oauthStore = HermesGatewayOAuthStore(store: store)
         let session = HermesGatewayOAuthSession(
             baseURL: "https://gateway.test",
-            redirectURI: "opennativeui://hermes-auth",
+            redirectURI: "nui://hermes-auth",
             clientID: "client-1",
             connectionID: "conn-1",
             store: oauthStore,
@@ -203,7 +203,7 @@ final class HermesGatewayOAuthTests: XCTestCase {
             components.queryItems?.first { $0.name == "state" }?.value
         )
         let callback = try XCTUnwrap(
-            URL(string: "opennativeui://hermes-auth?code=code-1&state=\(state)")
+            URL(string: "nui://hermes-auth?code=code-1&state=\(state)")
         )
         let grant = try await session.complete(callback: callback)
         XCTAssertEqual(grant.tokens.accessToken, "at")
@@ -217,7 +217,7 @@ final class HermesGatewayOAuthTests: XCTestCase {
         let expired = HermesGatewayOAuthGrant(
             issuer: "https://gateway.test",
             clientID: "client-1",
-            redirectURI: "opennativeui://hermes-auth",
+            redirectURI: "nui://hermes-auth",
             tokenEndpoint: "https://gateway.test/token",
             tokens: HermesGatewayOAuthTokens(
                 accessToken: "old",
@@ -246,7 +246,7 @@ final class HermesGatewayOAuthTests: XCTestCase {
         let grant = HermesGatewayOAuthGrant(
             issuer: "https://gateway.test",
             clientID: "client-1",
-            redirectURI: "opennativeui://gateway-auth",
+            redirectURI: "nui://gateway-auth",
             tokens: HermesGatewayOAuthTokens(accessToken: "at", refreshToken: "rt")
         )
         try oauthStore.save(grant, connectionID: "conn-1")

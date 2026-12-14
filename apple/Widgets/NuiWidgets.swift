@@ -25,11 +25,11 @@ private struct NuiWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     private var newChatURL: URL? {
-        URL(string: "opennativeui://new-chat")
+        URL(string: "nui://new-chat")
     }
 
     private var voiceURL: URL? {
-        URL(string: "opennativeui://voice")
+        URL(string: "nui://voice")
     }
 
     var body: some View {
@@ -119,11 +119,11 @@ private struct NuiLockScreenWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     private var newChatURL: URL? {
-        URL(string: "opennativeui://new-chat")
+        URL(string: "nui://new-chat")
     }
 
     private var voiceURL: URL? {
-        URL(string: "opennativeui://voice")
+        URL(string: "nui://voice")
     }
 
     var body: some View {
@@ -208,7 +208,7 @@ struct NewChatControlIntent: AppIntent {
     static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult {
-        UserDefaults(suiteName: "group.com.morphdev.OpenNativeUI")?
+        UserDefaults(suiteName: "group.com.morphdev.nui")?
             .set(true, forKey: "nui.pendingNewChatLaunch")
         return .result()
     }
@@ -237,7 +237,7 @@ struct VoiceControlIntent: AppIntent {
     static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult {
-        UserDefaults(suiteName: "group.com.morphdev.OpenNativeUI")?
+        UserDefaults(suiteName: "group.com.morphdev.nui")?
             .set(true, forKey: "nui.pendingVoiceLaunch")
         return .result()
     }

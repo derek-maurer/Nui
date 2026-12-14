@@ -8,9 +8,9 @@
         android:shortcutLongLabel="@string/shortcut_voice_chat_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:data="opennativeui://voice"
-            android:targetPackage="com.morphdev.OpenNativeUI"
-            android:targetClass="com.morphdev.OpenNativeUI.MainActivity" />
+            android:data="nui://voice"
+            android:targetPackage="com.morphdev.nui"
+            android:targetClass="com.morphdev.nui.MainActivity" />
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
     <shortcut
@@ -21,9 +21,9 @@
         android:shortcutLongLabel="@string/shortcut_new_chat_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:data="opennativeui://new-chat"
-            android:targetPackage="com.morphdev.OpenNativeUI"
-            android:targetClass="com.morphdev.OpenNativeUI.MainActivity" />
+            android:data="nui://new-chat"
+            android:targetPackage="com.morphdev.nui"
+            android:targetClass="com.morphdev.nui.MainActivity" />
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
 </shortcuts>

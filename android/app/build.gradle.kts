@@ -37,11 +37,11 @@ gradle.taskGraph.whenReady {
 }
 
 android {
-    namespace = "com.morphdev.OpenNativeUI"
+    namespace = "com.morphdev.nui"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.morphdev.OpenNativeUI"
+        applicationId = "com.morphdev.nui"
         minSdk = 24
         targetSdk = 35
         versionCode = providers.environmentVariable("NUI_VERSION_CODE")

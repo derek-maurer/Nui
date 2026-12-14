@@ -34,7 +34,7 @@ struct ChatSendFlight: Equatable {
 }
 
 private let launchLog = Logger(
-    subsystem: "com.morphdev.OpenNativeUI",
+    subsystem: "com.morphdev.nui",
     category: "launch"
 )
 
@@ -71,7 +71,7 @@ final class AppModel {
     /// Web search toggle for the next turns (Open WebUI only).
     var webSearchEnabled = false
     /// Whether new conversations start with web search enabled.
-    private(set) var webSearchByDefault = UserDefaults.standard.bool(
+    private(set) var webSearchByDefault = NuiPreferences.defaults.bool(
         forKey: "nui.webSearchByDefault"
     )
     /// Tool/MCP ids sent as `tool_ids` with the next Open WebUI turn.
@@ -151,7 +151,7 @@ final class AppModel {
 
     func setWebSearchByDefault(_ enabled: Bool) {
         webSearchByDefault = enabled
-        UserDefaults.standard.set(enabled, forKey: "nui.webSearchByDefault")
+        NuiPreferences.defaults.set(enabled, forKey: "nui.webSearchByDefault")
         if chat?.messages.isEmpty != false && !isStreaming {
             webSearchEnabled = enabled && webSearchAvailable
         }
@@ -173,22 +173,22 @@ final class AppModel {
     /// user explicitly enables it so ordinary models keep their defaults.
     private var currentTurnParams: JSONObject {
         var params: JSONObject = [:]
-        let approval = UserDefaults.standard.string(forKey: "nui.toolApprovalMode") ?? "full"
+        let approval = NuiPreferences.defaults.string(forKey: "nui.toolApprovalMode") ?? "full"
         if approval == "ask" {
             params["tool_approval_mode"] = .string("ask")
         }
-        if UserDefaults.standard.bool(forKey: "nui.thinkingEnabled") {
+        if NuiPreferences.defaults.bool(forKey: "nui.thinkingEnabled") {
             params["reasoning_effort"] = .string(thinkingEffort)
         }
         return params
     }
 
     var thinkingEffort: String {
-        UserDefaults.standard.string(forKey: "nui.thinkingEffort") ?? "medium"
+        NuiPreferences.defaults.string(forKey: "nui.thinkingEffort") ?? "medium"
     }
 
     var thinkingEnabled: Bool {
-        UserDefaults.standard.bool(forKey: "nui.thinkingEnabled")
+        NuiPreferences.defaults.bool(forKey: "nui.thinkingEnabled")
     }
 
     var activeConversationSummary: ConversationSummary? {
@@ -218,9 +218,9 @@ final class AppModel {
         }
         guard let scope else { return }
         if pinnedModelIDs.isEmpty {
-            UserDefaults.standard.removeObject(forKey: modelPreferenceKey("favorites", scope))
+            NuiPreferences.defaults.removeObject(forKey: modelPreferenceKey("favorites", scope))
         } else {
-            UserDefaults.standard.set(
+            NuiPreferences.defaults.set(
                 pinnedModelIDs,
                 forKey: modelPreferenceKey("favorites", scope)
             )
@@ -232,9 +232,9 @@ final class AppModel {
         guard let scope else { return }
         let key = modelPreferenceKey("default", scope)
         if let id {
-            UserDefaults.standard.set(id, forKey: key)
+            NuiPreferences.defaults.set(id, forKey: key)
         } else {
-            UserDefaults.standard.removeObject(forKey: key)
+            NuiPreferences.defaults.removeObject(forKey: key)
         }
     }
 
@@ -267,8 +267,8 @@ final class AppModel {
     @ObservationIgnored private var voiceLoopAdapter: StandardVoiceAdapter?
     @ObservationIgnored private var voiceDispatchInProgress = false
 
-    init(vault: CredentialVault = CredentialVault(store: KeychainCredentialStore())) {
-        self.vault = vault
+    init(vault: CredentialVault? = nil) {
+        self.vault = vault ?? CredentialVault(store: NuiPreferences.makeKeychainStore())
     }
 
     private func currentScope() -> AccountScope? {
@@ -283,7 +283,7 @@ final class AppModel {
                 in: .userDomainMask,
                 appropriateFor: nil,
                 create: true
-            ).appendingPathComponent("Nui", isDirectory: true)
+            ).appendingPathComponent(NuiPreferences.supportFolderName, isDirectory: true)
             try FileManager.default.createDirectory(
                 at: directory,
                 withIntermediateDirectories: true
@@ -329,14 +329,14 @@ final class AppModel {
             defaultToolIDs = []
             return
         }
-        defaultModelID = UserDefaults.standard.string(
+        defaultModelID = NuiPreferences.defaults.string(
             forKey: modelPreferenceKey("default", scope)
         )
-        pinnedModelIDs = UserDefaults.standard.stringArray(
+        pinnedModelIDs = NuiPreferences.defaults.stringArray(
             forKey: modelPreferenceKey("favorites", scope)
         ) ?? []
         defaultToolIDs = Set(
-            UserDefaults.standard.stringArray(
+            NuiPreferences.defaults.stringArray(
                 forKey: modelPreferenceKey("defaultTools", scope)
             ) ?? []
         )
@@ -353,7 +353,7 @@ final class AppModel {
             defaultToolIDs.insert(id)
         }
         guard let scope else { return }
-        UserDefaults.standard.set(
+        NuiPreferences.defaults.set(
             Array(defaultToolIDs).sorted(),
             forKey: modelPreferenceKey("defaultTools", scope)
         )
@@ -401,7 +401,10 @@ final class AppModel {
             in: .userDomainMask,
             appropriateFor: nil,
             create: true
-        ).appendingPathComponent("Nui/attachments", isDirectory: true)
+        ).appendingPathComponent(
+            "\(NuiPreferences.supportFolderName)/attachments",
+            isDirectory: true
+        )
     }
 
     private func persistAttachment(
@@ -723,12 +726,12 @@ final class AppModel {
     }
 
     private func notifyTurnCompleted() {
-        let chimeEnabled = UserDefaults.standard
+        let chimeEnabled = NuiPreferences.defaults
             .object(forKey: "nui.chimeOnComplete") as? Bool ?? true
         if chimeEnabled {
             ChimePlayer.playResponseComplete()
         }
-        if UserDefaults.standard.bool(forKey: "nui.hapticOnComplete") {
+        if NuiPreferences.defaults.bool(forKey: "nui.hapticOnComplete") {
             #if os(iOS)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             #endif
@@ -901,14 +904,14 @@ final class AppModel {
         guard let gatewayClient, let key = gatewayMetadataKey() else { return }
         Task {
             if let data = try? await gatewayClient.metadataData() {
-                UserDefaults.standard.set(data, forKey: key)
+                NuiPreferences.defaults.set(data, forKey: key)
             }
         }
     }
 
     private func restoreGatewayMetadata() {
         guard let gatewayClient, let key = gatewayMetadataKey(),
-              let data = UserDefaults.standard.data(forKey: key)
+              let data = NuiPreferences.defaults.data(forKey: key)
         else { return }
         Task { await gatewayClient.restoreMetadata(data) }
     }
@@ -1017,14 +1020,14 @@ final class AppModel {
         let importer = LegacyMigrationImporter()
         let envelope = try importer.parse(data)
         var journal = LegacyMigrationJournal.decode(
-            UserDefaults.standard.data(forKey: migrationJournalKey) ?? Data()
+            NuiPreferences.defaults.data(forKey: migrationJournalKey) ?? Data()
         )
         let plan = importer.plan(envelope, journal: journal)
         if !plan.accounts.isEmpty || !plan.conversations.isEmpty {
             try stageMigration(plan)
         }
         importer.commit(plan, journal: &journal)
-        UserDefaults.standard.set(try journal.jsonData(), forKey: migrationJournalKey)
+        NuiPreferences.defaults.set(try journal.jsonData(), forKey: migrationJournalKey)
         migrationSummary = """
         Imported \(plan.conversations.count) conversations and \(plan.accounts.count) accounts         (\(plan.skippedConversations) skipped, \(plan.skippedJournalEntries) already imported,         \(plan.droppedCredentials) credentials removed).
         """
@@ -1037,7 +1040,10 @@ final class AppModel {
             in: .userDomainMask,
             appropriateFor: nil,
             create: true
-        ).appendingPathComponent("Nui/migration", isDirectory: true)
+        ).appendingPathComponent(
+            "\(NuiPreferences.supportFolderName)/migration",
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(
             at: directory,
             withIntermediateDirectories: true
@@ -1054,7 +1060,7 @@ final class AppModel {
     }
 
     var voicePreferences: StandardVoicePreferences {
-        StandardVoicePreferences.load()
+        StandardVoicePreferences.load(defaults: NuiPreferences.defaults)
     }
 
     private(set) var voiceLoopStatus: StandardVoiceLoop.Status = .off
@@ -1680,7 +1686,7 @@ final class AppModel {
                 "nui.deviceTtsVolume",
                 "nui.deviceTtsVoice",
             ] {
-                UserDefaults.standard.removeObject(forKey: key)
+                NuiPreferences.defaults.removeObject(forKey: key)
             }
             webSearchByDefault = false
             webSearchEnabled = false
@@ -4290,15 +4296,15 @@ final class AppModel {
             redirect = try await loopback.start()
             gatewayOAuthLoopback = loopback
             #else
-            guard let custom = URL(string: "opennativeui://hermes-auth") else { return }
+            guard let custom = URL(string: "nui://hermes-auth") else { return }
             redirect = custom
             #endif
             let session = HermesGatewayOAuthSession(
                 baseURL: profile.baseURL,
                 redirectURI: redirect.absoluteString,
-                clientID: "opennativeui-native",
+                clientID: "nui-native",
                 connectionID: profile.id.rawValue,
-                store: HermesGatewayOAuthStore(store: KeychainCredentialStore())
+                store: HermesGatewayOAuthStore(store: NuiPreferences.makeKeychainStore())
             )
             gatewayOAuthURL = try await session.start()
             gatewayOAuthSession = session
@@ -4355,10 +4361,10 @@ final class AppModel {
         guard let profile, profile.kind == .hermesDesktop else { return }
         let session = HermesGatewayOAuthSession(
             baseURL: profile.baseURL,
-            redirectURI: "opennativeui://hermes-auth",
-            clientID: "opennativeui-native",
+            redirectURI: "nui://hermes-auth",
+            clientID: "nui-native",
             connectionID: profile.id.rawValue,
-            store: HermesGatewayOAuthStore(store: KeychainCredentialStore())
+            store: HermesGatewayOAuthStore(store: NuiPreferences.makeKeychainStore())
         )
         guard let access = try? await session.validAccessToken() else { return }
         gatewayOAuthConnected = true
@@ -4380,7 +4386,7 @@ final class AppModel {
             redirect = try await loopback.start()
             mcpOAuthLoopback = loopback
             #else
-            guard let custom = URL(string: "opennativeui://mcp-auth") else { return }
+            guard let custom = URL(string: "nui://mcp-auth") else { return }
             redirect = custom
             #endif
             let session = MCPOAuthSession(
@@ -4470,7 +4476,7 @@ final class AppModel {
     func consumePendingVoiceLaunch() {
         let key = "nui.pendingVoiceLaunch"
         let newChatKey = "nui.pendingNewChatLaunch"
-        guard let defaults = UserDefaults(suiteName: "group.com.morphdev.OpenNativeUI")
+        guard let defaults = UserDefaults(suiteName: "group.com.morphdev.nui")
         else { return }
         let voice = defaults.bool(forKey: key)
         let newChat = defaults.bool(forKey: newChatKey)

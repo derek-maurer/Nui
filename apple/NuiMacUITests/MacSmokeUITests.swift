@@ -9,6 +9,7 @@ final class MacSmokeUITests: XCTestCase {
 
     func testLaunchesWithMainWindowAndChatMenu() {
         let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
         app.launch()
         XCTAssertTrue(
             app.windows.firstMatch.waitForExistence(timeout: 20),
@@ -22,7 +23,7 @@ final class MacSmokeUITests: XCTestCase {
 
     func testComposerPastesClipboardImageAsAttachment() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
 
@@ -119,7 +120,7 @@ final class MacSmokeUITests: XCTestCase {
 
     func testQuickChatPastesClipboardImageAsAttachment() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
 
@@ -168,7 +169,7 @@ final class MacSmokeUITests: XCTestCase {
 
     func testNotesAndAutomationsOpenAsWorkspaceDestinations() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
 
@@ -215,7 +216,7 @@ final class MacSmokeUITests: XCTestCase {
 
     func testVoiceDockStatesAndMenuShortcut() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
 
@@ -248,7 +249,7 @@ final class MacSmokeUITests: XCTestCase {
 
         func launchDemo(_ mode: String) {
             app.terminate()
-            app.launchArguments = ["--voice-demo", mode]
+            app.launchArguments = ["--ui-testing", "--voice-demo", mode]
             app.launch()
             XCTAssertTrue(
                 app.windows.firstMatch.waitForExistence(timeout: 20),

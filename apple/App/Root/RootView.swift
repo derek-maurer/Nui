@@ -7,8 +7,8 @@ import AppKit
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("nui.appearance") private var appearance = "system"
-    @AppStorage(NuiChatTextScale.storageKey) private var chatTextScale = NuiChatTextScale.defaultValue
+    @AppStorage("nui.appearance", store: NuiPreferences.defaults) private var appearance = "system"
+    @AppStorage(NuiChatTextScale.storageKey, store: NuiPreferences.defaults) private var chatTextScale = NuiChatTextScale.defaultValue
     @State private var browserRequest: NuiBrowserRequest?
 
     var body: some View {

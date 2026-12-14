@@ -483,13 +483,13 @@ final class ReadAloudSpeaker {
         isSpeaking = true
 
         let utterance = AVSpeechUtterance(string: cleaned)
-        let rate = UserDefaults.standard.object(forKey: "nui.deviceVoiceRate") as? Double
-        let pitch = UserDefaults.standard.object(forKey: "nui.deviceVoicePitch") as? Double
-        let volume = UserDefaults.standard.object(forKey: "nui.deviceVoiceVolume") as? Double
+        let rate = NuiPreferences.defaults.object(forKey: "nui.deviceVoiceRate") as? Double
+        let pitch = NuiPreferences.defaults.object(forKey: "nui.deviceVoicePitch") as? Double
+        let volume = NuiPreferences.defaults.object(forKey: "nui.deviceVoiceVolume") as? Double
         utterance.rate = Float(rate ?? 0.5)
         utterance.pitchMultiplier = Float(pitch ?? 1.0)
         utterance.volume = Float(volume ?? 1.0)
-        let identifier = UserDefaults.standard.string(forKey: "nui.deviceVoiceIdentifier")
+        let identifier = NuiPreferences.defaults.string(forKey: "nui.deviceVoiceIdentifier")
         if let identifier, !identifier.isEmpty,
            let voice = AVSpeechSynthesisVoice(identifier: identifier) {
             utterance.voice = voice

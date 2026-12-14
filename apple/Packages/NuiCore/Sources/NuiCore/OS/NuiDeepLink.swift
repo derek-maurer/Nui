@@ -13,7 +13,7 @@ public enum NuiRoute: Sendable, Equatable {
 }
 
 public enum NuiDeepLink {
-    public static let scheme = "opennativeui"
+    public static let scheme = "nui"
 
     public static func parse(_ url: URL) -> NuiRoute? {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),

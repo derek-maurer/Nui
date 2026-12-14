@@ -14,8 +14,8 @@ struct QuickChatView: View {
     @State private var fileImporterPresented = false
     @State private var attachmentError: String?
     @State private var accountsPresented = false
-    @AppStorage("nui.thinkingEnabled") private var thinkingEnabled = false
-    @AppStorage("nui.thinkingEffort") private var thinkingEffort = "medium"
+    @AppStorage("nui.thinkingEnabled", store: NuiPreferences.defaults) private var thinkingEnabled = false
+    @AppStorage("nui.thinkingEffort", store: NuiPreferences.defaults) private var thinkingEffort = "medium"
     @State private var focused = false
 
     private var bodyHeight: CGFloat {

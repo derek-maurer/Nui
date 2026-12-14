@@ -4,45 +4,45 @@ import XCTest
 final class OSRoutingTests: XCTestCase {
     func testChatAndNewChatRoutes() {
         XCTAssertEqual(
-            NuiDeepLink.parse(URL(string: "opennativeui://chat/abc-123")!),
+            NuiDeepLink.parse(URL(string: "nui://chat/abc-123")!),
             .chat(id: "abc-123")
         )
         XCTAssertEqual(
-            NuiDeepLink.parse(URL(string: "opennativeui://new-chat?prompt=Hello%20there")!),
+            NuiDeepLink.parse(URL(string: "nui://new-chat?prompt=Hello%20there")!),
             .newChat(prompt: "Hello there")
         )
-        XCTAssertNil(NuiDeepLink.parse(URL(string: "opennativeui://chat/")!))
-        XCTAssertNil(NuiDeepLink.parse(URL(string: "opennativeui://chat/a/b")!))
-        XCTAssertNil(NuiDeepLink.parse(URL(string: "opennativeui://chat/a?x=1")!))
+        XCTAssertNil(NuiDeepLink.parse(URL(string: "nui://chat/")!))
+        XCTAssertNil(NuiDeepLink.parse(URL(string: "nui://chat/a/b")!))
+        XCTAssertNil(NuiDeepLink.parse(URL(string: "nui://chat/a?x=1")!))
         XCTAssertNil(NuiDeepLink.parse(URL(string: "https://chat/a")!))
-        XCTAssertNil(NuiDeepLink.parse(URL(string: "opennativeui://unknown")!))
-        XCTAssertNil(NuiDeepLink.parse(URL(string: "opennativeui://chat/a#fragment")!))
+        XCTAssertNil(NuiDeepLink.parse(URL(string: "nui://unknown")!))
+        XCTAssertNil(NuiDeepLink.parse(URL(string: "nui://chat/a#fragment")!))
     }
 
     func testShareMcpAndHermesRoutes() {
         XCTAssertEqual(
-            NuiDeepLink.parse(URL(string: "opennativeui://share?session=s1")!),
+            NuiDeepLink.parse(URL(string: "nui://share?session=s1")!),
             .share(session: "s1")
         )
         XCTAssertEqual(
-            NuiDeepLink.parse(URL(string: "opennativeui://share")!),
+            NuiDeepLink.parse(URL(string: "nui://share")!),
             .share(session: nil)
         )
         XCTAssertEqual(
-            NuiDeepLink.parse(URL(string: "opennativeui://voice")!),
+            NuiDeepLink.parse(URL(string: "nui://voice")!),
             .voice
         )
         XCTAssertEqual(
-            NuiDeepLink.parse(URL(string: "opennativeui://open")!),
+            NuiDeepLink.parse(URL(string: "nui://open")!),
             .open
         )
-        XCTAssertNil(NuiDeepLink.parse(URL(string: "opennativeui://open/path")!))
+        XCTAssertNil(NuiDeepLink.parse(URL(string: "nui://open/path")!))
         XCTAssertEqual(
-            NuiDeepLink.parse(URL(string: "opennativeui://mcp-auth?code=x")!),
+            NuiDeepLink.parse(URL(string: "nui://mcp-auth?code=x")!),
             .mcpAuth
         )
         XCTAssertEqual(
-            NuiDeepLink.parse(URL(string: "opennativeui://hermes-auth")!),
+            NuiDeepLink.parse(URL(string: "nui://hermes-auth")!),
             .hermesAuth
         )
     }

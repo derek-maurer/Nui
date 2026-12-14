@@ -29,7 +29,7 @@ enum QuickChatHotkey: String, CaseIterable, Identifiable {
 
     static var saved: QuickChatHotkey {
         QuickChatHotkey(
-            rawValue: UserDefaults.standard.string(forKey: storageKey) ?? ""
+            rawValue: NuiPreferences.defaults.string(forKey: storageKey) ?? ""
         ) ?? .optionSpace
     }
 }

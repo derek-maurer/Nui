@@ -19,8 +19,8 @@ struct ChatComposer: View {
     @State private var modelPickerPresented = false
     @State private var toolsPickerPresented = false
     @State private var folderPickerPresented = false
-    @AppStorage("nui.thinkingEnabled") private var thinkingEnabled = false
-    @AppStorage("nui.thinkingEffort") private var thinkingEffort = "medium"
+    @AppStorage("nui.thinkingEnabled", store: NuiPreferences.defaults) private var thinkingEnabled = false
+    @AppStorage("nui.thinkingEffort", store: NuiPreferences.defaults) private var thinkingEffort = "medium"
     @State private var composerFocused = false
     /// Hide the card while iOS slides the keyboard away after Send. The
     /// keyboard's autocorrect/prediction bar animates at its own pace, so

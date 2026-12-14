@@ -99,7 +99,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testConnectionSetupOpensSignIn() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Nui"].waitForExistence(timeout: 5))
@@ -140,7 +140,7 @@ final class NuiFirstRunUITests: XCTestCase {
             }
             return false
         }
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -197,7 +197,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testWebSearchToggleAppearsAndSends() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -269,7 +269,7 @@ final class NuiFirstRunUITests: XCTestCase {
             }
             return false
         }
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -359,7 +359,7 @@ final class NuiFirstRunUITests: XCTestCase {
             }
             return false
         }
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -423,7 +423,7 @@ final class NuiFirstRunUITests: XCTestCase {
             }
             return false
         }
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -480,7 +480,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testDictationBarStopsCancelsAndSends() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset", "--ui-testing-no-autofocus", "--dictation-replay"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--ui-testing-no-autofocus", "--dictation-replay"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -557,7 +557,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testPhoneDrawerOpensFromChat() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -614,7 +614,7 @@ final class NuiFirstRunUITests: XCTestCase {
     /// Opens a seeded transcript image and verifies double-tap zooming.
     func testZoomableAttachmentImage() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -691,7 +691,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testMockChatStreamsMarkdownAndPersists() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset", "--ui-testing-no-autofocus"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--ui-testing-no-autofocus"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -787,7 +787,7 @@ final class NuiFirstRunUITests: XCTestCase {
     /// arrow above the composer; tapping it glides back to the end.
     func testJumpToLatestScrollsBackToTheEnd() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset", "--ui-testing-no-autofocus"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--ui-testing-no-autofocus"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -858,7 +858,7 @@ final class NuiFirstRunUITests: XCTestCase {
     /// and the YouTube play button hands off to the in-app browser.
     func testMediaLinksRenderAsCards() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset", "--ui-testing-no-autofocus"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--ui-testing-no-autofocus"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -931,7 +931,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testConversationListPicksUpRemoteCreates() async throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset", "--ui-testing-no-autofocus"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--ui-testing-no-autofocus"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -995,7 +995,7 @@ final class NuiFirstRunUITests: XCTestCase {
     /// load appears without backgrounding or a manual refresh.
     func testConversationListPollsWhileDrawerOpen() async throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset", "--ui-testing-no-autofocus"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--ui-testing-no-autofocus"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1037,7 +1037,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testDirectProviderConnectsAndStreamsWithoutServerFeatures() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1097,7 +1097,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testMCPToolConsentAndContinuation() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1183,7 +1183,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testOllamaBackendAdministrationListsAndDeletesModels() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1250,7 +1250,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testNotesCreateAutosaveReloadAndPin() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1321,7 +1321,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testFolderCreateAndOpen() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1368,7 +1368,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testAutomationCreateAndRun() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1438,7 +1438,7 @@ final class NuiFirstRunUITests: XCTestCase {
             }
             return false
         }
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1508,7 +1508,7 @@ final class NuiFirstRunUITests: XCTestCase {
             }
             return false
         }
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1592,7 +1592,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testVoiceSettingsExposeServerTTSControls() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1657,7 +1657,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testComposerPastesClipboardImageAsAttachment() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1724,7 +1724,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testComposerStaysAboveKeyboard() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1797,7 +1797,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testNativeToolStatusAndCompletedReasoningLabel() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1854,7 +1854,7 @@ final class NuiFirstRunUITests: XCTestCase {
     /// tests stay fast and deterministic.
     func testEvidenceScreenshots() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1965,7 +1965,7 @@ final class NuiFirstRunUITests: XCTestCase {
     /// connected Realtime approval -> minimize -> restore path.
     func testVoiceDemoStates() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()
@@ -1998,7 +1998,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
         func launchDemo(_ mode: String) {
             app.terminate()
-            app.launchArguments = ["--voice-demo", mode]
+            app.launchArguments = ["--ui-testing", "--voice-demo", mode]
             app.launch()
             if notNow.waitForExistence(timeout: 2) {
                 notNow.tap()
@@ -2065,7 +2065,7 @@ final class NuiFirstRunUITests: XCTestCase {
         // The app posts the same keyboard frames iOS can send while another
         // app in Split View owns the keyboard; none may move the composer.
         let app = XCUIApplication()
-        app.launchArguments = ["--link-demo", "--keyboard-split-demo"]
+        app.launchArguments = ["--ui-testing", "--link-demo", "--keyboard-split-demo"]
         app.launch()
 
         let composer = app.descendants(matching: .any)["chat.composer"]
@@ -2091,7 +2091,7 @@ final class NuiFirstRunUITests: XCTestCase {
 
     func testBareURLsOpenInAppBrowser() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset", "--link-demo"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--link-demo"]
         app.launch()
 
         let link = app.links["https://gemini.google/mac"]
@@ -2110,7 +2110,7 @@ final class NuiFirstRunUITests: XCTestCase {
     /// and Select swaps in native range selection.
     func testUserMessageLongPressMenuCopiesAndSelects() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-reset", "--ui-testing-no-autofocus"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--ui-testing-no-autofocus"]
         app.launch()
 
         app.buttons["onboarding.setUpConnection"].tap()

@@ -30,7 +30,7 @@ enum MacSnapshot {
             .flatMap(Double.init) ?? 1.2
 
         if let appearance = value(after: "--snapshot-appearance", in: arguments) {
-            UserDefaults.standard.set(appearance, forKey: "nui.appearance")
+            NuiPreferences.defaults.set(appearance, forKey: "nui.appearance")
         }
         #if DEBUG
         if screen == "workspace" || screen == "workspace-collapsed" || screen == "workspace-search" || screen == "folder-detail" {

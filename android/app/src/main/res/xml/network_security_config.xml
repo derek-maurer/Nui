@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nui connects to self-hosted backends (Ollama, Open WebUI, Hermes,
+  OpenAI-compatible servers) that users often run over plain HTTP on a LAN or
+  loopback address. Cleartext is therefore permitted by default.
+
+  HTTPS is still used whenever the user enters an https:// base URL, and all
+  credentials and chat history are stored locally in Keystore-backed storage.
+  Tighten this file (for example with explicit domain-config entries) if you
+  ship a fork that only talks to HTTPS endpoints.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -50,7 +50,7 @@ public struct SharedPayload: Codable, Sendable, Equatable, Identifiable {
 /// Bounded, profile-independent inbox for share-extension payloads. Files are
 /// capped so a hostile or accidental share cannot exhaust App Group storage.
 public enum NuiAppGroup {
-    public static let identifier = "group.com.morphdev.OpenNativeUI"
+    public static let identifier = "group.com.morphdev.nui"
 
     public static var containerURL: URL? {
         FileManager.default.containerURL(

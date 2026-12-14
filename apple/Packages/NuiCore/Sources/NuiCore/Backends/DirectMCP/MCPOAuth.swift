@@ -251,7 +251,7 @@ public final class MCPOAuthClient: Sendable {
         }
         try Self.requireSecure(registration)
         let body: JSONValue = .object([
-            "client_name": .string("OpenNativeUI"),
+            "client_name": .string("Nui"),
             "redirect_uris": .array([.string(redirect.absoluteString)]),
             "grant_types": .array([
                 .string("authorization_code"),
@@ -417,7 +417,7 @@ public final class MCPOAuthClient: Sendable {
                 "protocolVersion": .string("2025-03-26"),
                 "capabilities": .object([:]),
                 "clientInfo": .object([
-                    "name": .string("OpenNativeUI"),
+                    "name": .string("Nui"),
                     "version": .string("1.0"),
                 ]),
             ]),

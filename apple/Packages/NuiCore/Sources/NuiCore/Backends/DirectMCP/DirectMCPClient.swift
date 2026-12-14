@@ -65,7 +65,7 @@ public actor DirectMCPClient {
             "protocolVersion": .string(Self.protocolVersion),
             "capabilities": .object([:]),
             "clientInfo": .object([
-                "name": .string("OpenNativeUI"),
+                "name": .string("Nui"),
                 "version": .string("1.0"),
             ]),
         ]

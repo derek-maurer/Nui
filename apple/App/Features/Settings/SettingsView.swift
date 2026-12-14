@@ -6,9 +6,9 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @AppStorage("nui.appearance") private var appearance = "system"
+    @AppStorage("nui.appearance", store: NuiPreferences.defaults) private var appearance = "system"
     #if os(macOS)
-    @AppStorage(QuickChatHotkey.storageKey)
+    @AppStorage(QuickChatHotkey.storageKey, store: NuiPreferences.defaults)
     private var quickChatHotkey = QuickChatHotkey.optionSpace.rawValue
     #endif
 
@@ -16,20 +16,20 @@ struct SettingsView: View {
     @State private var backendPresented = false
     @State private var mcpPresented = false
     @State private var errorMessage: String?
-    @AppStorage(StandardVoicePreferences.StorageKey.adapter) private var voiceAdapter = "auto"
-    @AppStorage(StandardVoicePreferences.StorageKey.silence) private var voiceSilence = 1_200
-    @AppStorage(StandardVoicePreferences.StorageKey.threshold) private var voiceThreshold = -45.0
-    @AppStorage(StandardVoicePreferences.StorageKey.serverVoice) private var serverVoice = ""
-    @AppStorage(StandardVoicePreferences.StorageKey.speed) private var voiceSpeed = 1.0
-    @AppStorage(StandardVoicePreferences.StorageKey.serverTTS) private var serverTTS = false
-    @AppStorage(NuiChatTextScale.storageKey) private var chatTextScale = NuiChatTextScale.defaultValue
-    @AppStorage("nui.chimeOnComplete") private var chimeOnComplete = true
-    @AppStorage("nui.hapticOnComplete") private var hapticOnComplete = false
-    @AppStorage("nui.toolApprovalMode") private var toolApprovalMode = "full"
-    @AppStorage("nui.deviceVoiceRate") private var deviceVoiceRate = 0.5
-    @AppStorage("nui.deviceVoicePitch") private var deviceVoicePitch = 1.0
-    @AppStorage("nui.deviceVoiceVolume") private var deviceVoiceVolume = 1.0
-    @AppStorage("nui.deviceVoiceIdentifier") private var deviceVoiceIdentifier = ""
+    @AppStorage(StandardVoicePreferences.StorageKey.adapter, store: NuiPreferences.defaults) private var voiceAdapter = "auto"
+    @AppStorage(StandardVoicePreferences.StorageKey.silence, store: NuiPreferences.defaults) private var voiceSilence = 1_200
+    @AppStorage(StandardVoicePreferences.StorageKey.threshold, store: NuiPreferences.defaults) private var voiceThreshold = -45.0
+    @AppStorage(StandardVoicePreferences.StorageKey.serverVoice, store: NuiPreferences.defaults) private var serverVoice = ""
+    @AppStorage(StandardVoicePreferences.StorageKey.speed, store: NuiPreferences.defaults) private var voiceSpeed = 1.0
+    @AppStorage(StandardVoicePreferences.StorageKey.serverTTS, store: NuiPreferences.defaults) private var serverTTS = false
+    @AppStorage(NuiChatTextScale.storageKey, store: NuiPreferences.defaults) private var chatTextScale = NuiChatTextScale.defaultValue
+    @AppStorage("nui.chimeOnComplete", store: NuiPreferences.defaults) private var chimeOnComplete = true
+    @AppStorage("nui.hapticOnComplete", store: NuiPreferences.defaults) private var hapticOnComplete = false
+    @AppStorage("nui.toolApprovalMode", store: NuiPreferences.defaults) private var toolApprovalMode = "full"
+    @AppStorage("nui.deviceVoiceRate", store: NuiPreferences.defaults) private var deviceVoiceRate = 0.5
+    @AppStorage("nui.deviceVoicePitch", store: NuiPreferences.defaults) private var deviceVoicePitch = 1.0
+    @AppStorage("nui.deviceVoiceVolume", store: NuiPreferences.defaults) private var deviceVoiceVolume = 1.0
+    @AppStorage("nui.deviceVoiceIdentifier", store: NuiPreferences.defaults) private var deviceVoiceIdentifier = ""
     @State private var defaultToolsPresented = false
     @State private var clearHistoryConfirmation = false
     @State private var accountsPresented = false

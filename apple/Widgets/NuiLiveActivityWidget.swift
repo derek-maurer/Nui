@@ -25,7 +25,7 @@ struct NuiVoiceLiveActivityWidget: Widget {
             .frame(minHeight: 76)
             .activityBackgroundTint(NuiVoiceActivityPalette.background)
             .activitySystemActionForegroundColor(NuiVoiceActivityPalette.text)
-            .widgetURL(URL(string: "opennativeui://open"))
+            .widgetURL(URL(string: "nui://open"))
         } dynamicIsland: { context in
             let call = NuiVoiceCallDisplay(context.state, isStale: context.isStale)
             return DynamicIsland {
@@ -40,7 +40,7 @@ struct NuiVoiceLiveActivityWidget: Widget {
             } minimal: {
                 activityIcon(state: context.state, size: 16)
             }
-            .widgetURL(URL(string: "opennativeui://open"))
+            .widgetURL(URL(string: "nui://open"))
             .keylineTint(call.state == .ended ? NuiVoiceActivityPalette.danger : NuiVoiceActivityPalette.accent)
         }
     }

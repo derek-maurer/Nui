@@ -52,7 +52,7 @@ final class MCPOAuthTests: XCTestCase {
                 let body = try JSONSerialization.jsonObject(
                     with: XCTUnwrap(oauthBody(request))
                 ) as! [String: Any]
-                XCTAssertEqual(body["client_name"] as? String, "OpenNativeUI")
+                XCTAssertEqual(body["client_name"] as? String, "Nui")
                 XCTAssertEqual(body["application_type"] as? String, "native")
                 XCTAssertEqual(
                     (body["redirect_uris"] as? [String])?.first,
@@ -172,7 +172,7 @@ final class MCPOAuthTests: XCTestCase {
         }
         let client = try MCPOAuthClient(
             endpointURL: "https://mcp.test/mcp",
-            redirectURI: "opennativeui://mcp-auth",
+            redirectURI: "nui://mcp-auth",
             session: oauthSession(),
             now: { 1_000_000 }
         )
@@ -183,11 +183,11 @@ final class MCPOAuthTests: XCTestCase {
             clientID: "client-1",
             issuer: "https://auth.test",
             resource: "https://mcp.test/mcp",
-            redirectURI: "opennativeui://mcp-auth"
+            redirectURI: "nui://mcp-auth"
         )
 
         let callback = try XCTUnwrap(
-            URL(string: "opennativeui://mcp-auth?code=code-1&state=state-1&iss=https%3A%2F%2Fauth.test")
+            URL(string: "nui://mcp-auth?code=code-1&state=state-1&iss=https%3A%2F%2Fauth.test")
         )
         let code = try client.handleCallback(
             callback,
@@ -218,7 +218,7 @@ final class MCPOAuthTests: XCTestCase {
 
         XCTAssertThrowsError(
             try client.handleCallback(
-                try XCTUnwrap(URL(string: "opennativeui://mcp-auth?code=code-1&state=wrong")),
+                try XCTUnwrap(URL(string: "nui://mcp-auth?code=code-1&state=wrong")),
                 pending: pending,
                 expectedIssuer: "https://auth.test",
                 issuerRequired: true
@@ -226,7 +226,7 @@ final class MCPOAuthTests: XCTestCase {
         )
         XCTAssertThrowsError(
             try client.handleCallback(
-                try XCTUnwrap(URL(string: "opennativeui://mcp-auth?code=code-1&state=state-1&iss=https%3A%2F%2Fevil.test")),
+                try XCTUnwrap(URL(string: "nui://mcp-auth?code=code-1&state=state-1&iss=https%3A%2F%2Fevil.test")),
                 pending: pending,
                 expectedIssuer: "https://auth.test",
                 issuerRequired: true
@@ -378,7 +378,7 @@ final class MCPOAuthTests: XCTestCase {
         )
         let session = MCPOAuthSession(
             endpointURL: "https://mcp.test/mcp",
-            redirectURI: "opennativeui://mcp-auth",
+            redirectURI: "nui://mcp-auth",
             vault: vault,
             scope: scope,
             serverID: "server-1",
@@ -390,7 +390,7 @@ final class MCPOAuthTests: XCTestCase {
             try vault.loadMCPOAuthPending(scope: scope, serverID: "server-1")
         )
         let callback = try XCTUnwrap(
-            URL(string: "opennativeui://mcp-auth?code=code-1&state=\(authorization.pending.state)")
+            URL(string: "nui://mcp-auth?code=code-1&state=\(authorization.pending.state)")
         )
         let grant = try await session.complete(callback: callback)
         XCTAssertEqual(grant.token.accessToken, "access-1")
@@ -403,7 +403,7 @@ final class MCPOAuthTests: XCTestCase {
 
         let later = MCPOAuthSession(
             endpointURL: "https://mcp.test/mcp",
-            redirectURI: "opennativeui://mcp-auth",
+            redirectURI: "nui://mcp-auth",
             vault: vault,
             scope: scope,
             serverID: "server-1",

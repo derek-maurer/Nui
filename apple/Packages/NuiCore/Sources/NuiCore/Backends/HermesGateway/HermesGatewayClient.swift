@@ -98,7 +98,7 @@ public actor HermesGatewayClient {
         let client = HermesGatewayJSONRPC(transport: transportFactory())
         let url = try await webSocketURL(status: status)
         var headers: [String: String] = customHeaders
-        headers["User-Agent"] = "OpenNativeUI/1.0"
+        headers["User-Agent"] = "Nui/1.0"
         try await client.connect(url: url, headers: headers)
         rpc = client
         return status

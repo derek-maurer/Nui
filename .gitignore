@@ -2,6 +2,13 @@
 .DS_Store
 *.pem
 
+# signing material and provisioning profiles
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+*.provisionprofile
+
 # local env files
 .env
 .env*.local

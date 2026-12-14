@@ -82,6 +82,44 @@ platforms and Kotlin/Compose for Android.
 - Keychain/Keystore credential storage with redacted logs
 - Light and dark appearance, adjustable text size, and accessibility labels
 
+## Usage
+
+Build and launch either app, then add a connection:
+
+1. Open **Set up connection** and choose a backend type (Open WebUI, Hermes,
+   Hermes Gateway, OpenAI-compatible server, OpenRouter, or Ollama).
+2. Enter the base URL of your server, sign in or supply the API key/bearer token
+   the backend expects, and save.
+3. Pick a model and start chatting. Conversations, folders, notes, automations,
+   and voice preferences stay on the device; credentials are stored in the Apple
+   Keychain or Android Keystore.
+
+Prebuilt binaries are not currently published; build from source with the
+instructions below.
+
+## Security and privacy
+
+- Nui ships no first-party analytics or crash-reporting SDKs. Requests go only
+  to the backends and MCP servers you configure, plus the provider endpoints
+  those servers use.
+- Credentials are stored in Keychain (Apple) or Keystore-backed storage
+  (Android), and diagnostic logs redact sensitive values.
+- Apple preferences live in the fixed defaults suite
+  `com.morphdev.nui.preferences`, local data in `~/Library/Application Support/Nui`,
+  and Keychain items under the service `com.morphdev.nui.native-secrets` (or the
+  Android app's private storage). These identities are stable across app
+  replacements and updates; existing builds migrate preferences and Keychain
+  items from the legacy `com.morphdev.OpenNativeUI` identity.
+- Apple apps allow local networking through App Transport Security for
+  self-hosted servers; remote requests use HTTPS by default.
+- Android permits cleartext HTTP in
+  `android/app/src/main/res/xml/network_security_config.xml` because self-hosted
+  backends often run over plain HTTP on a LAN or loopback address. Prefer
+  `https://` when your server supports it; forks that only use HTTPS can tighten
+  that file.
+- Report vulnerabilities privately using the process in
+  [SECURITY.md](SECURITY.md).
+
 ## Build and run
 
 ### Apple
@@ -94,16 +132,42 @@ open apple/Nui.xcworkspace
 ```
 
 Set your Apple Developer team in **Signing & Capabilities** before running on a
-device. The project ships without a team identifier.
+device. The project ships without a team identifier. The checked-in bundle
+identifiers are `com.morphdev.nui` (and its extension/test suffixes) with the
+App Group `group.com.morphdev.nui`; if your team cannot use them, change the
+identifiers in `project.yml` and regenerate the project.
+
+For local macOS builds, sign with a stable Apple Development team (or pass
+`DEVELOPMENT_TEAM=<TEAM_ID>` to `xcodebuild`) instead of relying on ad-hoc
+signing. macOS binds Keychain items to the app's code signature, so rebuilding
+an ad-hoc-signed app changes its identity and can hide previously saved
+credentials. The release script signs with a stable Developer ID, so distributed
+app replacements keep access to saved settings and credentials.
 
 ```bash
-# Core package
+# Core package (no mock server needed)
 swift test --package-path apple/Packages/NuiCore
 
-# macOS
+# macOS build
 xcodebuild -project apple/Nui.xcodeproj -scheme Nui-macOS \
   -configuration Debug -destination 'platform=macOS' build
+```
 
+The UI tests (iPhone simulator test and macOS smoke test) connect to a local
+mock Open WebUI server on `http://127.0.0.1:8765`. UI-test and snapshot runs
+use isolated preferences, Keychain services, and Application Support folders so
+they never modify the settings of the installed app. The mock server requires
+Node.js 20+; install its dependencies and leave it running in a separate
+terminal:
+
+```bash
+npm install
+npm run mock:openwebui
+```
+
+Then run the UI tests:
+
+```bash
 # iPhone simulator
 xcodebuild -project apple/Nui.xcodeproj -scheme Nui-iOS \
   -configuration Debug \
@@ -140,6 +204,10 @@ cd android
 The debug APK is written to
 `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+The Android application ID and namespace are `com.morphdev.nui`; update
+`android/app/build.gradle.kts` and the policy script if you fork under a
+different identity.
+
 ## Release
 
 macOS archives, Developer ID-signs with the hardened runtime, verifies the
@@ -170,16 +238,32 @@ certificate.
 
 ```
 Nui/
-├── apple/       # SwiftUI app (iOS, iPadOS, macOS) and NuiCore package
-├── android/     # Kotlin/Compose app, core, and contract tests
-├── assets/      # Logo and screenshots
+├── apple/          # SwiftUI app (iOS, iPadOS, macOS) and NuiCore package
+├── android/        # Kotlin/Compose app, core, and contract tests
+├── assets/         # Logo and screenshots
+├── .github/        # Issue and pull request templates
+├── package.json    # Mock server tooling for Apple UI tests
+├── LICENSE
 └── README.md
 ```
 
 ## Third-party notices
 
-The dictation scope and the voice-call Live Activity are adapted from
+See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full list of
+third-party components and licenses. In particular, the dictation scope and the
+voice-call Live Activity are adapted from
 [`anomalyco/opencode-mobile`](https://github.com/anomalyco/opencode-mobile) under
 the MIT License. See
 [`apple/App/Features/Voice/DictationScope/NOTICE.md`](apple/App/Features/Voice/DictationScope/NOTICE.md)
 and [`apple/App/Features/Voice/NOTICE-voice-call.md`](apple/App/Features/Voice/NOTICE-voice-call.md).
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup and
+test instructions, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community
+expectations. Report security issues privately as described in
+[SECURITY.md](SECURITY.md).
+
+## License
+
+Nui is released under the [MIT License](LICENSE).

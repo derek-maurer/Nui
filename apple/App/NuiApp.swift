@@ -123,7 +123,7 @@ struct NuiCommands: Commands {
             .disabled(!model.isAuthenticated)
 
             Button("Toggle Thinking") {
-                UserDefaults.standard.set(
+                NuiPreferences.defaults.set(
                     !model.thinkingEnabled,
                     forKey: "nui.thinkingEnabled"
                 )

@@ -59,14 +59,14 @@ targets:
         NSCameraUsageDescription: Nui uses the camera when you attach a photo.
         NSPhotoLibraryUsageDescription: Nui lets you attach photos from your library.
         CFBundleURLTypes:
-          - CFBundleURLName: com.morphdev.OpenNativeUI.mcp-auth
+          - CFBundleURLName: com.morphdev.nui.mcp-auth
             CFBundleURLSchemes:
-              - opennativeui
+              - nui
     entitlements:
       path: App/Nui.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.morphdev.OpenNativeUI
+          - group.com.morphdev.nui
     dependencies:
       - package: NuiCore
       - target: NuiShareExtension
@@ -75,7 +75,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui
         PRODUCT_NAME: Nui
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
@@ -98,7 +98,7 @@ targets:
       path: ShareExtension/ShareExtension.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.morphdev.OpenNativeUI
+          - group.com.morphdev.nui
     info:
       path: ShareExtension/Info.plist
       properties:
@@ -117,7 +117,7 @@ targets:
               NSExtensionActivationSupportsFileWithMaxCount: 10
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.ShareExtension
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.ShareExtension
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
 
@@ -132,7 +132,7 @@ targets:
       path: Widgets/NuiWidgets.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.morphdev.OpenNativeUI
+          - group.com.morphdev.nui
     info:
       path: Widgets/Info.plist
       properties:
@@ -143,7 +143,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.Widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.Widgets
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
 
@@ -157,7 +157,7 @@ targets:
       - target: Nui-iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.UITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.UITests
         TEST_TARGET_NAME: Nui-iOS
         GENERATE_INFOPLIST_FILE: YES
 
@@ -171,7 +171,7 @@ targets:
       - target: Nui-macOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.MacUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.MacUITests
         TEST_TARGET_NAME: Nui-macOS
         GENERATE_INFOPLIST_FILE: YES
 
@@ -189,7 +189,7 @@ targets:
         com.apple.security.device.audio-input: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui
         PRODUCT_NAME: Nui
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
