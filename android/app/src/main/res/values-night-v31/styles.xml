@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nui" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/nui_background_dark</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/nui_background_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo_padded</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

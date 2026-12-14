@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env
+.env*.local
+
+# stray JS tooling artifacts from the removed legacy clients
+node_modules/
+
+# unrelated local clones at the repo root
+open-webui
+
+# local agent / editor state
+agent-docs/
+.claude/
+.vscode/

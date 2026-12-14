@@ -1,0 +1,627 @@
+import AVFoundation
+import NuiCore
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @AppStorage("nui.appearance") private var appearance = "system"
+    #if os(macOS)
+    @AppStorage(QuickChatHotkey.storageKey)
+    private var quickChatHotkey = QuickChatHotkey.optionSpace.rawValue
+    #endif
+
+    @State private var removeConfirmation = false
+    @State private var backendPresented = false
+    @State private var mcpPresented = false
+    @State private var errorMessage: String?
+    @AppStorage(StandardVoicePreferences.StorageKey.adapter) private var voiceAdapter = "auto"
+    @AppStorage(StandardVoicePreferences.StorageKey.silence) private var voiceSilence = 1_200
+    @AppStorage(StandardVoicePreferences.StorageKey.threshold) private var voiceThreshold = -45.0
+    @AppStorage(StandardVoicePreferences.StorageKey.serverVoice) private var serverVoice = ""
+    @AppStorage(StandardVoicePreferences.StorageKey.speed) private var voiceSpeed = 1.0
+    @AppStorage(StandardVoicePreferences.StorageKey.serverTTS) private var serverTTS = false
+    @AppStorage(NuiChatTextScale.storageKey) private var chatTextScale = NuiChatTextScale.defaultValue
+    @AppStorage("nui.chimeOnComplete") private var chimeOnComplete = true
+    @AppStorage("nui.hapticOnComplete") private var hapticOnComplete = false
+    @AppStorage("nui.toolApprovalMode") private var toolApprovalMode = "full"
+    @AppStorage("nui.deviceVoiceRate") private var deviceVoiceRate = 0.5
+    @AppStorage("nui.deviceVoicePitch") private var deviceVoicePitch = 1.0
+    @AppStorage("nui.deviceVoiceVolume") private var deviceVoiceVolume = 1.0
+    @AppStorage("nui.deviceVoiceIdentifier") private var deviceVoiceIdentifier = ""
+    @State private var defaultToolsPresented = false
+    @State private var clearHistoryConfirmation = false
+    @State private var accountsPresented = false
+    @State private var voicePreview = ReadAloudSpeaker()
+    @State private var serverVoices: [ServerVoice] = []
+    @State private var voiceError: String?
+    @State private var loadingVoices = false
+    @State private var migrationImporterPresented = false
+    @State private var modelPickerPresented = false
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { geometry in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                    if let errorMessage {
+                        NuiErrorBanner(message: errorMessage)
+                    }
+                    if let profile = model.profile {
+                        NuiSettingsCard("Account") {
+                            infoRow("Name", profile.name)
+                            NuiSettingsDivider()
+                            infoRow("Provider", profile.kind.displayName)
+                            NuiSettingsDivider()
+                            NuiSettingsRow {
+                                HStack {
+                                    Text("Server")
+                                    Spacer(minLength: 12)
+                                    Text(profile.baseURL)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .textSelection(.enabled)
+                                }
+                            }
+                            if let user = model.account?.user {
+                                NuiSettingsDivider()
+                                infoRow(
+                                    "Account",
+                                    user.name.isEmpty ? user.email : user.name
+                                )
+                            }
+                            NuiSettingsDivider()
+                            settingsButton(
+                                "Switch Account",
+                                identifier: "settings.accounts"
+                            ) {
+                                accountsPresented = true
+                            }
+                        }
+                    }
+
+                    NuiSettingsCard("Chat") {
+                        settingsButton(
+                            "Default model",
+                            value: model.defaultModel?.name ?? "Server default",
+                            identifier: "settings.defaultModel"
+                        ) {
+                            modelPickerPresented = true
+                        }
+                        if model.isOpenWebUI {
+                            NuiSettingsDivider()
+                            settingsButton(
+                                "Default tools",
+                                value: model.defaultToolIDs.isEmpty
+                                    ? "None"
+                                    : "\(model.defaultToolIDs.count) on",
+                                identifier: "settings.defaultTools"
+                            ) {
+                                defaultToolsPresented = true
+                            }
+                        }
+                        if model.profile?.kind == .openWebUI {
+                            NuiSettingsDivider()
+                            NuiSettingsRow {
+                                Toggle(
+                                    "Web search by default",
+                                    isOn: Binding(
+                                        get: { model.webSearchByDefault },
+                                        set: { model.setWebSearchByDefault($0) }
+                                    )
+                                )
+                                .disabled(!model.webSearchAvailable)
+                                .accessibilityIdentifier("settings.webSearchByDefault")
+                            }
+                            Text("New conversations start with web search on.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                            NuiSettingsDivider()
+                            NuiSettingsRow {
+                                HStack {
+                                    Text("Tool approval")
+                                    Spacer(minLength: 12)
+                                    Picker("Tool approval", selection: $toolApprovalMode) {
+                                        Text("Automatic").tag("full")
+                                        Text("Ask first").tag("ask")
+                                    }
+                                    .labelsHidden()
+                                    .pickerStyle(.menu)
+                                    .accessibilityIdentifier("settings.toolApproval")
+                                }
+                            }
+                        }
+                    }
+
+                    if model.profile?.kind == .openWebUI {
+                        NuiSettingsCard("Voice") {
+                            NuiSettingsRow {
+                                HStack {
+                                    Text("Recognition")
+                                    Spacer()
+                                    Picker("Recognition", selection: $voiceAdapter) {
+                                        Text("Automatic").tag("auto")
+                                        Text("Device").tag("device")
+                                        Text("Server").tag("server")
+                                    }
+                                    .labelsHidden()
+                                    .pickerStyle(.menu)
+                                    .accessibilityIdentifier("settings.recognition")
+                                }
+                            }
+                            if voiceAdapter == StandardVoiceAdapter.server.rawValue {
+                                NuiSettingsDivider()
+                                Text("Server transcription records audio and uploads it to /audio/transcriptions.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 10)
+                            }
+                            NuiSettingsDivider()
+                            NuiSettingsRow {
+                                HStack {
+                                    Text("Silence")
+                                    Spacer()
+                                    Stepper(
+                                        "\(voiceSilence) ms",
+                                        value: $voiceSilence,
+                                        in: 600...3_000,
+                                        step: 100
+                                    )
+                                }
+                            }
+                            NuiSettingsDivider()
+                            NuiSettingsRow {
+                                HStack(spacing: 12) {
+                                    Text("Threshold")
+                                    Slider(value: $voiceThreshold, in: -60 ... -25, step: 1)
+                                    Text("\(Int(voiceThreshold)) dBFS")
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            NuiSettingsDivider()
+                            NuiSettingsRow {
+                                Toggle("Server read-aloud", isOn: $serverTTS)
+                                    .accessibilityIdentifier("settings.serverTTS")
+                            }
+                            if serverTTS {
+                                NuiSettingsDivider()
+                                serverVoiceRow
+                                NuiSettingsDivider()
+                                NuiSettingsRow {
+                                    HStack(spacing: 12) {
+                                        Text("Speed")
+                                        Slider(value: $voiceSpeed, in: 0.5...2.0, step: 0.1)
+                                        Text(String(format: "%.1f×", voiceSpeed))
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                NuiSettingsDivider()
+                                settingsButton(
+                                    "Preview voice",
+                                    identifier: "settings.previewVoice"
+                                ) {
+                                    voicePreview.toggle(
+                                        "This is the selected server voice.",
+                                        server: model.makeAudioClient(),
+                                        voice: serverVoice.isEmpty ? nil : serverVoice,
+                                        speed: voiceSpeed
+                                    )
+                                }
+                            }
+                            if !serverTTS {
+                                NuiSettingsDivider()
+                                NuiSettingsRow {
+                                    HStack {
+                                        Text("Device voice")
+                                        Spacer(minLength: 12)
+                                        Picker("Device voice", selection: $deviceVoiceIdentifier) {
+                                            Text("System default").tag("")
+                                            ForEach(deviceVoices, id: \.identifier) { voice in
+                                                Text(voice.name).tag(voice.identifier)
+                                            }
+                                        }
+                                        .labelsHidden()
+                                        .pickerStyle(.menu)
+                                    }
+                                }
+                                NuiSettingsDivider()
+                                NuiSettingsRow {
+                                    HStack(spacing: 12) {
+                                        Text("Rate")
+                                        Slider(value: $deviceVoiceRate, in: 0.3...0.7, step: 0.05)
+                                        Text(String(format: "%.2f", deviceVoiceRate))
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                NuiSettingsDivider()
+                                NuiSettingsRow {
+                                    HStack(spacing: 12) {
+                                        Text("Pitch")
+                                        Slider(value: $deviceVoicePitch, in: 0.5...2.0, step: 0.1)
+                                        Text(String(format: "%.1f", deviceVoicePitch))
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                NuiSettingsDivider()
+                                NuiSettingsRow {
+                                    HStack(spacing: 12) {
+                                        Text("Volume")
+                                        Slider(value: $deviceVoiceVolume, in: 0.2...1.0, step: 0.05)
+                                        Text("\(Int(deviceVoiceVolume * 100))%")
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                        .task(id: serverTTS) {
+                            guard serverTTS, serverVoices.isEmpty else { return }
+                            await loadServerVoices()
+                        }
+                    }
+
+                    NuiSettingsCard("Appearance & Feedback") {
+                        NuiSettingsRow {
+                            Picker("Theme", selection: $appearance) {
+                                Text("System").tag("system")
+                                Text("Light").tag("light")
+                                Text("Dark").tag("dark")
+                            }
+                            .pickerStyle(.segmented)
+                            .padding(.vertical, 8)
+                        }
+                        NuiSettingsDivider()
+                        NuiSettingsRow {
+                            HStack {
+                                Text("Text size")
+                                Spacer(minLength: 12)
+                                Picker("Text size", selection: $chatTextScale) {
+                                    ForEach(NuiChatTextScale.options) { option in
+                                        Text(option.label).tag(option.value)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .accessibilityIdentifier("settings.textSize")
+                            }
+                        }
+                        NuiSettingsDivider()
+                        NuiSettingsRow {
+                            Toggle("Chime on response", isOn: $chimeOnComplete)
+                                .accessibilityIdentifier("settings.chime")
+                        }
+                        #if os(iOS)
+                        NuiSettingsDivider()
+                        NuiSettingsRow {
+                            Toggle("Haptic on response", isOn: $hapticOnComplete)
+                                .accessibilityIdentifier("settings.haptics")
+                        }
+                        #endif
+                        #if os(macOS)
+                        NuiSettingsDivider()
+                        NuiSettingsRow {
+                            HStack {
+                                Text("Quick Chat hotkey")
+                                Spacer(minLength: 12)
+                                Picker("Quick Chat hotkey", selection: $quickChatHotkey) {
+                                    ForEach(QuickChatHotkey.allCases) { hotkey in
+                                        Text(hotkey.title).tag(hotkey.rawValue)
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(width: 180)
+                                .onChange(of: quickChatHotkey) {
+                                    NotificationCenter.default.post(
+                                        name: .nuiQuickChatHotkeyChanged,
+                                        object: nil
+                                    )
+                                }
+                            }
+                        }
+                        #endif
+                    }
+
+                    if showsServerCard {
+                        NuiSettingsCard("Server & Integrations") {
+                            if model.administration.hasAny {
+                                settingsButton(
+                                    "Backend Administration",
+                                    identifier: "settings.backendAdmin"
+                                ) {
+                                    backendPresented = true
+                                }
+                            }
+                            if model.supportsMCPTools {
+                                if model.administration.hasAny {
+                                    NuiSettingsDivider()
+                                }
+                                settingsButton(
+                                    "MCP Servers",
+                                    identifier: "settings.mcpServers"
+                                ) {
+                                    mcpPresented = true
+                                }
+                            }
+                            if model.profile?.kind == .hermesDesktop {
+                                if model.administration.hasAny || model.supportsMCPTools {
+                                    NuiSettingsDivider()
+                                }
+                                settingsButton(
+                                    model.gatewayOAuthConnected
+                                        ? "Reconnect with OAuth"
+                                        : "Sign in with OAuth",
+                                    identifier: "settings.gatewayOAuth"
+                                ) {
+                                    Task { await model.startGatewayOAuth() }
+                                }
+                            }
+                        }
+                    }
+
+                    NuiSettingsCard("Data & Privacy") {
+                        if let summary = model.migrationSummary {
+                            Text(summary)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                            NuiSettingsDivider()
+                        }
+                        settingsButton(
+                            "Import Legacy Data",
+                            identifier: "settings.importLegacy"
+                        ) {
+                            migrationImporterPresented = true
+                        }
+                        NuiSettingsDivider()
+                        settingsButton(
+                            "Archived Chats",
+                            identifier: "settings.archivedChats"
+                        ) {
+                            dismiss()
+                            DispatchQueue.main.async {
+                                model.archivedPresented = true
+                            }
+                        }
+                        NuiSettingsDivider()
+                        settingsButton(
+                            "Clear Conversation History",
+                            tint: NuiColors.danger,
+                            identifier: "settings.clearHistory"
+                        ) {
+                            clearHistoryConfirmation = true
+                        }
+                    }
+
+                    NuiSettingsCard("Session") {
+                        settingsButton("Sign Out") {
+                            Task {
+                                do {
+                                    try await model.signOut()
+                                    dismiss()
+                                } catch {
+                                    errorMessage = "Sign-out could not remove the saved credential."
+                                }
+                            }
+                        }
+                        NuiSettingsDivider()
+                        settingsButton(
+                            "Remove Connection",
+                            tint: NuiColors.danger
+                        ) {
+                            removeConfirmation = true
+                        }
+                    }
+
+                    Text(appVersion)
+                        .font(.footnote)
+                        .foregroundStyle(NuiColors.textFaint)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 4)
+                    }
+                    .frame(
+                        width: max(0, geometry.size.width - 32),
+                        alignment: .leading
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 32)
+                }
+                .background(NuiColors.background)
+            }
+            .onChange(of: model.gatewayOAuthURL) { _, url in
+                if let url {
+                    openURL(url)
+                }
+            }
+            .navigationTitle("Settings")
+            .tint(NuiColors.accent)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            #if os(macOS)
+            .frame(minWidth: 440, minHeight: 420)
+            #endif
+            .sheet(isPresented: $backendPresented) {
+                BackendSettingsView()
+            }
+            .sheet(isPresented: $modelPickerPresented) {
+                ModelPickerView(mode: .defaultModel)
+            }
+            .sheet(isPresented: $defaultToolsPresented) {
+                ComposerToolsView(editsDefaults: true)
+            }
+            .sheet(isPresented: $accountsPresented) {
+                AccountSwitcherView()
+            }
+            .sheet(isPresented: $mcpPresented) {
+                MCPServersView()
+            }
+            .fileImporter(
+                isPresented: $migrationImporterPresented,
+                allowedContentTypes: [.json],
+                allowsMultipleSelection: false
+            ) { result in
+                do {
+                    let url = try result.get().first
+                    guard let url else { return }
+                    let accessed = url.startAccessingSecurityScopedResource()
+                    defer {
+                        if accessed { url.stopAccessingSecurityScopedResource() }
+                    }
+                    _ = try model.importLegacyMigration(Data(contentsOf: url))
+                } catch {
+                    errorMessage = (error as? LegacyMigrationError).map { message in
+                        switch message {
+                        case .unsupportedFormat(let text), .malformed(let text): text
+                        }
+                    } ?? "The legacy import could not be completed."
+                }
+            }
+            .confirmationDialog(
+                "Clear conversation history?",
+                isPresented: $clearHistoryConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Clear All", role: .destructive) {
+                    Task { await model.clearAllConversationHistory() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This deletes all conversations and messages from the server. This cannot be undone.")
+            }
+            .confirmationDialog(
+                "Remove this connection?",
+                isPresented: $removeConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Remove Connection", role: .destructive) {
+                    do {
+                        try model.removeConnection()
+                        dismiss()
+                    } catch {
+                        errorMessage = "The connection could not be removed."
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The server profile and its saved credentials will be removed from this device.")
+            }
+        }
+    }
+
+    private var showsServerCard: Bool {
+        model.administration.hasAny
+            || model.supportsMCPTools
+            || model.profile?.kind == .hermesDesktop
+    }
+
+    private var appVersion: String {
+        let version = Bundle.main.object(
+            forInfoDictionaryKey: "CFBundleShortVersionString"
+        ) as? String ?? "1.0"
+        guard let build = Bundle.main.object(
+            forInfoDictionaryKey: "CFBundleVersion"
+        ) as? String, !build.isEmpty else {
+            return "Nui \(version)"
+        }
+        return "Nui \(version) (\(build))"
+    }
+
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        NuiSettingsRow {
+            HStack {
+                Text(title)
+                Spacer(minLength: 12)
+                Text(value)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private func settingsButton(
+        _ title: String,
+        value: String? = nil,
+        tint: Color = NuiColors.accentText,
+        identifier: String? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            NuiSettingsRow {
+                HStack {
+                    Text(title)
+                        .foregroundStyle(tint)
+                    Spacer(minLength: 12)
+                    if let value {
+                        Text(value)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier ?? title)
+    }
+
+    @ViewBuilder
+    private var serverVoiceRow: some View {
+        if loadingVoices {
+            NuiSettingsRow { ProgressView() }
+        } else if let voiceError {
+            NuiSettingsRow {
+                Text(voiceError)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        } else if !serverVoices.isEmpty {
+            NuiSettingsRow {
+                HStack {
+                    Text("Server voice")
+                    Spacer()
+                    Picker("Server voice", selection: $serverVoice) {
+                        Text("Server default").tag("")
+                        ForEach(serverVoices) { voice in
+                            Text(voice.name).tag(voice.id)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("settings.serverVoice")
+                }
+            }
+        }
+    }
+
+    private var deviceVoices: [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix("en") }
+            .sorted { $0.name < $1.name }
+    }
+
+    private func loadServerVoices() async {
+        guard let client = model.makeAudioClient() else {
+            voiceError = "Server voices need an active Open WebUI connection."
+            return
+        }
+        loadingVoices = true
+        defer { loadingVoices = false }
+        do {
+            serverVoices = try await client.listVoices()
+            voiceError = serverVoices.isEmpty ? "The server did not list any voices." : nil
+        } catch {
+            voiceError = "Server voices could not be loaded."
+        }
+    }
+}

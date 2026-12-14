@@ -1,0 +1,1530 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		02EF5B81CDD8A545A545551C /* RealtimeAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39DA81143638CA2178033402 /* RealtimeAudioEngine.swift */; };
+		0310B21B9A7D7B38AE782648 /* NuiCore in Frameworks */ = {isa = PBXBuildFile; productRef = DDF73EBD13144A7872AD7DD6 /* NuiCore */; };
+		0530FE76F376F303D525BC6F /* Info-iOS.plist in Resources */ = {isa = PBXBuildFile; fileRef = 48646A22415324B3D94E97D7 /* Info-iOS.plist */; };
+		06E0773B8016BDCA2C86BF30 /* NuiTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE6F16A4E70DC183E8D4A1B /* NuiTypography.swift */; };
+		0788DA3BE3B62F88A6095D14 /* ConversationInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3BD99BAE4BB278EB473C64 /* ConversationInfoView.swift */; };
+		0A7B5E48CC4DEE941BF79B33 /* MessageInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5580FABB6E158079DC24EBF8 /* MessageInfoView.swift */; };
+		0C82C07E693CA5326158BC88 /* DotScopeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC54C308E10C5512E5BECA1 /* DotScopeView.swift */; };
+		0D29F0E427A60E305EDDAD85 /* AttachmentImageSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EA26ABE8A1165E21F8E0974 /* AttachmentImageSupport.swift */; };
+		1012D3D9FE778E4583D3DF81 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 832439FE7357B39861248289 /* SettingsView.swift */; };
+		1164144824C48DFABDC37801 /* NuiMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382EBB3786E20449A3EC96E8 /* NuiMotion.swift */; };
+		11C1C6846D7F56C02058A9A8 /* AttachmentViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 683770028F38BCBDB6524050 /* AttachmentViewerView.swift */; };
+		148A37CABA96E62E52A05CEB /* AttachmentThumbnail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C5831B658A72BA38E64CF6 /* AttachmentThumbnail.swift */; };
+		169F78D4E24AE01A368CACC3 /* DotScopeBeamField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C395780E813CBDE43747B14 /* DotScopeBeamField.swift */; };
+		172FC73773F81F8CDB679CEC /* BackendSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A408E16953028B87D5DA5310 /* BackendSettingsView.swift */; };
+		186D3B12582A33CA5A96B572 /* MacSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED1B39ED939C45D68A0BEE1 /* MacSnapshot.swift */; };
+		1B05ED9A88E51F35BEAF7EB4 /* NuiVoiceLaunchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7C652247C0815C7F5FDFAB /* NuiVoiceLaunchInbox.swift */; };
+		1B4EE238FCF04715AF80E352 /* ComposerPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 709606C149BA1D0D9EC897D7 /* ComposerPickers.swift */; };
+		1C8B62ED4E8C0E797CCACF97 /* NuiVoiceActivityCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12CCF4AD1763F065DECF7C5 /* NuiVoiceActivityCommands.swift */; };
+		1D14DCF1656FFCEC616E5BBE /* NuiLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19342AEB114DF56AB3A9E8FF /* NuiLiveActivityWidget.swift */; };
+		1F999FFAA63C81A4EA19CD6A /* NuiMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382EBB3786E20449A3EC96E8 /* NuiMotion.swift */; };
+		24E7E480946C069E5F6EE8A8 /* NuiWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 569D0132A5F249E220AB886B /* NuiWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		28EE3DF0D1C4F609251DECD3 /* ChatErrorCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1FF104A45401C3F6E32F241 /* ChatErrorCard.swift */; };
+		29BCBE0E506558746CE207CA /* AttachmentProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81718C381D28ABD33C1535E6 /* AttachmentProcessor.swift */; };
+		2DBBB32F5DCCC0A56FEAB8DB /* VoiceDockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68A3193A148537B0C99B6627 /* VoiceDockView.swift */; };
+		2F3F359619076EE6234DD00A /* NuiVoiceActivityCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12CCF4AD1763F065DECF7C5 /* NuiVoiceActivityCommands.swift */; };
+		30E2E49DBADEDE728A49B7DD /* ChatEmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0CAF6F00CA77CCDFA55165 /* ChatEmptyState.swift */; };
+		3204A08B4900E91EA7504020 /* chime.caf in Resources */ = {isa = PBXBuildFile; fileRef = 84111AC4C7EE81FA052E4E15 /* chime.caf */; };
+		33C1DEFAF966C31616003622 /* AttachmentProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81718C381D28ABD33C1535E6 /* AttachmentProcessor.swift */; };
+		34497BBE9E76C2B393F9FD83 /* LinkHoverCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CE627EA1C520BD05234FADA /* LinkHoverCard.swift */; };
+		360242446848CA2B736B2035 /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA4E0F6D943FD1CD7476A62 /* WorkspaceView.swift */; };
+		3669A17AD595E6A269E7B6BA /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C9351B8EE3F119DF4F5EE23 /* RootView.swift */; };
+		38A72F49F3146AFF756A38C6 /* ChimePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFDF288AD945075E8E7E9F2 /* ChimePlayer.swift */; };
+		39FCC1AE623601344BCA7C71 /* MarkdownMessageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF206B66497303590292776D /* MarkdownMessageView.swift */; };
+		3A1C6608FA8EEEEE3A50E459 /* QuickChatPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA70C0C08F2C60BCF615D3F /* QuickChatPanel.swift */; };
+		3BEDAC8963C55A54B622CDE8 /* QuickChatPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA70C0C08F2C60BCF615D3F /* QuickChatPanel.swift */; };
+		3FE424C5E1F53D8D36541FD9 /* CitationTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32847A2512C94DE5C0C781B /* CitationTextView.swift */; };
+		402C1AE24A99747A30B8BF3C /* DotScopeShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 41F1D80C0A0D40B98AB37BE6 /* DotScopeShaders.metal */; };
+		414AC200E2FD563715ADB4CC /* VoiceDockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68A3193A148537B0C99B6627 /* VoiceDockView.swift */; };
+		41C757E0131D6193F62F369D /* BackendSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A408E16953028B87D5DA5310 /* BackendSettingsView.swift */; };
+		421C365CB76E2C82FBFC95B4 /* QuickChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E002A55E9D543B07870E96C1 /* QuickChatView.swift */; };
+		42AD6C64395482BA1A781AB7 /* HandsFreeVoiceAdapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CC7D83E1155125B5F8C744E /* HandsFreeVoiceAdapters.swift */; };
+		42B5F4C146E90D3B43AEEC99 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3B736D8041F7B0D3100FD0D4 /* Assets.xcassets */; };
+		43044B853EC7D026DED4DB4A /* ConnectionEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F84865BE661250632383667 /* ConnectionEditorView.swift */; };
+		4353C99B5BBB67EEA5324F9D /* BackendAdminModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382D03BFD7939D9D68962F95 /* BackendAdminModel.swift */; };
+		43AE81DDE8E040880CB110E4 /* ComposerPasteboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081843DE929FC589A66FA128 /* ComposerPasteboard.swift */; };
+		43E2CA83E68C2CD23B0C3E71 /* RealtimeCallController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD62BF9D88C6854EBED8D47C /* RealtimeCallController.swift */; };
+		448432D80A1A7D6F5159DAD3 /* ComposerTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B497B43C58CB872F22DA5BA9 /* ComposerTextView.swift */; };
+		46B72F843ED43B4EA300D596 /* ConnectionEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F84865BE661250632383667 /* ConnectionEditorView.swift */; };
+		4702E610DA875D3B5EA2ED90 /* NuiVoiceLaunchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7C652247C0815C7F5FDFAB /* NuiVoiceLaunchInbox.swift */; };
+		470D91EE6FFBFDFCB10EC6A5 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C9351B8EE3F119DF4F5EE23 /* RootView.swift */; };
+		488FB1FA560D121EB4A8CF0F /* FoldersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE76629734A983C4FEAE109 /* FoldersView.swift */; };
+		4A97382BA0C778EC91046DC3 /* DictationLevels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37E4B15623268E158393234 /* DictationLevels.swift */; };
+		4BE35BD24807D48B598B8BEC /* NuiFirstRunUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CDF1D6DBE6781DB2D0A894D /* NuiFirstRunUITests.swift */; };
+		4C263B5CC5F1FFC210ABFA2F /* MacSmokeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7277BC5B3B0C6606FF981C63 /* MacSmokeUITests.swift */; };
+		52BEE222615688717B1A8EBC /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2880BE92F0CC2A779B169762 /* SignInView.swift */; };
+		53332AE35AC0D5430F92C421 /* AttachmentViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 683770028F38BCBDB6524050 /* AttachmentViewerView.swift */; };
+		57787F1A3DDFB21ABFF0E049 /* LinkHoverCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CE627EA1C520BD05234FADA /* LinkHoverCard.swift */; };
+		5789AE270D46C7C6CA83D77B /* ChatMediaPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E69C2FF33248EF88BBC5297 /* ChatMediaPreviews.swift */; };
+		588E1317CDE7E3A459EEFA04 /* NuiToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F987613294C47AB9A159076 /* NuiToast.swift */; };
+		58D515FF0CC17DCF44FC942C /* NuiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 39886307C89D6F3D3851F664 /* NuiCore */; };
+		5C8D965DDF2977747642D8A8 /* DotScopeShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 41F1D80C0A0D40B98AB37BE6 /* DotScopeShaders.metal */; };
+		5DF122A5D0C7B0C2011BCA16 /* ModelPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1727D21109F10FFB111AD399 /* ModelPicker.swift */; };
+		632D033280E957F8167F66A3 /* NotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65ACAD9DE0F1C980C8CF0821 /* NotesView.swift */; };
+		64DC859DE317FF3B4726EC0C /* MacNotesWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F83386C5DAC37147DEA634 /* MacNotesWorkspace.swift */; };
+		66C83760185FB1EFCEDFF79C /* MacAutomationsWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8293E40B386D758DADBEB411 /* MacAutomationsWorkspace.swift */; };
+		66F1574FECBE69109E7FD522 /* NuiBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E0171F401542ECF56929535 /* NuiBrowserView.swift */; };
+		67B8D8646A586E639DF127E3 /* ArchivedConversationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7F4AAF2DD1FE2208B9BDE7 /* ArchivedConversationsView.swift */; };
+		6AAE637268E0B4F1BF8D9537 /* MacSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522816C759E52847B522E129 /* MacSidebar.swift */; };
+		6AC365357BC6E1460869958A /* NuiIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A462A942B4E0D801FC16E10F /* NuiIntents.swift */; };
+		6E5451EA3CB8A660574AD6DA /* NuiColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28195A0A149309F089313EB2 /* NuiColors.swift */; };
+		6EE39EE6367DA2D12E3F0636 /* RealtimeCallDockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5478460BB3350652F4549F7 /* RealtimeCallDockView.swift */; };
+		6F1D511DD598932F96F49387 /* chime.caf in Resources */ = {isa = PBXBuildFile; fileRef = 84111AC4C7EE81FA052E4E15 /* chime.caf */; };
+		72332AA3C9FDB05AD24F7B20 /* DictationLevels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37E4B15623268E158393234 /* DictationLevels.swift */; };
+		7273B26ADEF5C75B4EEE9D13 /* NOTICE.md in Resources */ = {isa = PBXBuildFile; fileRef = BE3B9B4AC872CB627BEBB189 /* NOTICE.md */; };
+		7354845520AC9776ACB159EE /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2880BE92F0CC2A779B169762 /* SignInView.swift */; };
+		74F34431EF2F4FE97A785757 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 832439FE7357B39861248289 /* SettingsView.swift */; };
+		75DB1A0A810CDEF08AEB7BB5 /* ChimePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFDF288AD945075E8E7E9F2 /* ChimePlayer.swift */; };
+		7E6D3E7F693AA31C0032F69B /* MacSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED1B39ED939C45D68A0BEE1 /* MacSnapshot.swift */; };
+		7E7F81A1BB57114EB2C69DD9 /* MacAutomationsWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8293E40B386D758DADBEB411 /* MacAutomationsWorkspace.swift */; };
+		7F7B6A4ED707A449006DC507 /* MacSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522816C759E52847B522E129 /* MacSidebar.swift */; };
+		80E54EBB4AEE927107013878 /* PhoneDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95568CABA8EB542BB261132 /* PhoneDrawer.swift */; };
+		81ACF60DDCC7D7DC57F8DB40 /* QuickChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E002A55E9D543B07870E96C1 /* QuickChatView.swift */; };
+		822737F8FC1D8C2701CC2F94 /* AccountSwitcherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E3C7F13B1BF6379E4BF1822 /* AccountSwitcherView.swift */; };
+		829EC48626A9E5F582776349 /* NotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65ACAD9DE0F1C980C8CF0821 /* NotesView.swift */; };
+		854E1FBB2505338642CCFC86 /* NuiVoiceActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2341EB2F18965F69573004C9 /* NuiVoiceActivityAttributes.swift */; };
+		86C05A0FF12EAAEA7AEC3054 /* NOTICE-voice-call.md in Resources */ = {isa = PBXBuildFile; fileRef = 8AAF908EAAF6F3F8815B9207 /* NOTICE-voice-call.md */; };
+		88486F7B2527DB37CCF82E28 /* HandsFreeVoiceAdapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CC7D83E1155125B5F8C744E /* HandsFreeVoiceAdapters.swift */; };
+		8BE20BB1DCA7D34FB6355C4B /* NuiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5120A8D408F5368E5F8DA2D1 /* NuiCore */; };
+		904A3702E17E88AE5A24A958 /* MessageSourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D19697B16ACC24933EEB9E /* MessageSourcesView.swift */; };
+		9079BD3100C97EFF828ED67F /* NuiToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F987613294C47AB9A159076 /* NuiToast.swift */; };
+		907A7D96E83F40A49398BEA5 /* NOTICE.md in Resources */ = {isa = PBXBuildFile; fileRef = BE3B9B4AC872CB627BEBB189 /* NOTICE.md */; };
+		9088DDC25933F1FE2AE07DFC /* ServerRecordingCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCC3E583CD1CF80606A2F887 /* ServerRecordingCapture.swift */; };
+		90CCCA9BDE7366C9CFEEDB31 /* ComposerPasteboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081843DE929FC589A66FA128 /* ComposerPasteboard.swift */; };
+		9148E9856959146169B09734 /* NuiWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E4ED625D4B17910A79A4929 /* NuiWidgets.swift */; };
+		91A5D17A7FE309FD72B533FF /* RealtimeAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39DA81143638CA2178033402 /* RealtimeAudioEngine.swift */; };
+		92CECA13E7575D32CEFDB297 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C26D646CDC426D71390ACFB3 /* AppModel.swift */; };
+		930727B2A5CBB4A5408CA6DF /* ReadAloudBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B772D33C9983174F625E9FB /* ReadAloudBanner.swift */; };
+		93F8C59230D8CE637CA345A5 /* RealtimeCallController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD62BF9D88C6854EBED8D47C /* RealtimeCallController.swift */; };
+		944E376F0743539C1491C8AB /* ReadAloudBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B772D33C9983174F625E9FB /* ReadAloudBanner.swift */; };
+		9A31FA42971EDA8FCC6DAEDC /* ChatComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7EB5427459687B837D8959 /* ChatComposer.swift */; };
+		9B6BF58AB2B4B10260A8AE75 /* NuiIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A462A942B4E0D801FC16E10F /* NuiIntents.swift */; };
+		9BE2E19845F29287EBD62291 /* DotScopeSimulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F927F3730633D1DDAAB75DD /* DotScopeSimulation.swift */; };
+		9C23FF838DF58964ABA7BF14 /* ServerRecordingCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCC3E583CD1CF80606A2F887 /* ServerRecordingCapture.swift */; };
+		9EB6CF27AD4B1C041B03477A /* RealtimeCallDockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5478460BB3350652F4549F7 /* RealtimeCallDockView.swift */; };
+		9EE09C0F379D02B9411D481D /* NuiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532A9E490D46860D0EAEC1C0 /* NuiApp.swift */; };
+		A13E73D1680BD472BC974B7C /* NuiVoiceLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDF345A3B9106435D036D35D /* NuiVoiceLiveActivity.swift */; };
+		A38E02AC38481E7D13B739DB /* GatewayDecisionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E402A1EBB1878DF254D4C8B /* GatewayDecisionsView.swift */; };
+		A4181E3B078C67D8BEB0CE06 /* NuiTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE6F16A4E70DC183E8D4A1B /* NuiTypography.swift */; };
+		A428D51C4358053F3032EB88 /* DictationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B1B9531D56DF35D010DDAA /* DictationController.swift */; };
+		A502DFE95B998F362A553721 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3B736D8041F7B0D3100FD0D4 /* Assets.xcassets */; };
+		A7698D02F5DFDE821635F263 /* MCPServersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D32016B58EBC6135197DEC1 /* MCPServersView.swift */; };
+		A7BBF25840D9A5E0AA03435D /* FoldersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE76629734A983C4FEAE109 /* FoldersView.swift */; };
+		AA2743DCD3A0FB53C8D94D64 /* NuiShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DEB3F899286531C468CAC6D2 /* NuiShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AD68A001FB68CBB9EC7F8635 /* GlobalHotkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A6D25CAE15AA44B50438153 /* GlobalHotkey.swift */; };
+		ADB6AB230EA16FCF8C32F483 /* AutomationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB825CDF771618397FEA968 /* AutomationsView.swift */; };
+		AF8D6CE96A9CE87EE50D194F /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C26D646CDC426D71390ACFB3 /* AppModel.swift */; };
+		B2340305D9226D46D8EF0D3F /* NuiBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E0171F401542ECF56929535 /* NuiBrowserView.swift */; };
+		B2DEBFBBF479FF3B3E2BAAAD /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F820E8827D139C511CAA3FED /* OnboardingView.swift */; };
+		B30FBD4CC599A9AB6F2F5D82 /* SpeechServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68DA503FCD029DB858E9980E /* SpeechServices.swift */; };
+		B65B9D1006237B72DB0FDE19 /* NuiVoiceLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDF345A3B9106435D036D35D /* NuiVoiceLiveActivity.swift */; };
+		B6B78C7D5C511D788A3BEB2E /* SpeechServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68DA503FCD029DB858E9980E /* SpeechServices.swift */; };
+		B700AC80718A5AC2228F8AE9 /* ChatComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7EB5427459687B837D8959 /* ChatComposer.swift */; };
+		B998DDE253ACE4181A3E79FE /* ChatEmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0CAF6F00CA77CCDFA55165 /* ChatEmptyState.swift */; };
+		BAAB447A5D38B7E045ECCA8E /* MessageInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5580FABB6E158079DC24EBF8 /* MessageInfoView.swift */; };
+		BAD3E128095F1CF58C233E39 /* GatewayDecisionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E402A1EBB1878DF254D4C8B /* GatewayDecisionsView.swift */; };
+		C2AFADED5A867FD5FB0865C5 /* GlobalHotkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A6D25CAE15AA44B50438153 /* GlobalHotkey.swift */; };
+		C320156D3F7C767A994DC0F2 /* DictationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B1B9531D56DF35D010DDAA /* DictationController.swift */; };
+		C4D2660DFEB449BA0C6CB4EF /* NuiColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28195A0A149309F089313EB2 /* NuiColors.swift */; };
+		CA6554FE7CF80A7B9B7037F7 /* MCPServersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D32016B58EBC6135197DEC1 /* MCPServersView.swift */; };
+		CA66451D8FA14A74EC544DB3 /* ModelPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1727D21109F10FFB111AD399 /* ModelPicker.swift */; };
+		CAC7D34C07325648BB8E3E86 /* SelectableUserMessageText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30316B9CA6FAE31512F8ABBC /* SelectableUserMessageText.swift */; };
+		CDA28D6B0F26073361BCA0CA /* BackendAdminModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382D03BFD7939D9D68962F95 /* BackendAdminModel.swift */; };
+		D0C664C2CD7D1E2E266D32E8 /* PhoneDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95568CABA8EB542BB261132 /* PhoneDrawer.swift */; };
+		D12B1CC7C36E75D8F9713674 /* ChatMediaPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E69C2FF33248EF88BBC5297 /* ChatMediaPreviews.swift */; };
+		D1ED5293A5C715D6919F2D11 /* DotScopeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC54C308E10C5512E5BECA1 /* DotScopeView.swift */; };
+		D3239BB9841D72AB27B98595 /* ConversationInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3BD99BAE4BB278EB473C64 /* ConversationInfoView.swift */; };
+		D3E6FF6CEEB07E4E1EB69D89 /* MacNotesWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F83386C5DAC37147DEA634 /* MacNotesWorkspace.swift */; };
+		D5FBDC11D0B0E7CFD6174E9E /* NOTICE-voice-call.md in Resources */ = {isa = PBXBuildFile; fileRef = 8AAF908EAAF6F3F8815B9207 /* NOTICE-voice-call.md */; };
+		D669549223350E68E1E7341A /* AttachmentThumbnail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C5831B658A72BA38E64CF6 /* AttachmentThumbnail.swift */; };
+		D87CA5036E7B8E922384FACB /* ArchivedConversationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7F4AAF2DD1FE2208B9BDE7 /* ArchivedConversationsView.swift */; };
+		D8FACBFFF64133B7DDABB77D /* ComposerTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B497B43C58CB872F22DA5BA9 /* ComposerTextView.swift */; };
+		DD6A76657A75C3AD76746076 /* NuiComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6D9157CF0E610AA8C98BFB /* NuiComponents.swift */; };
+		DDCA4EC78744A47B5CE2500C /* MessageSourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D19697B16ACC24933EEB9E /* MessageSourcesView.swift */; };
+		DF790B76A858F3FC8B86C8B2 /* ConversationSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 341D350204A59C7713F0EDA1 /* ConversationSearchView.swift */; };
+		E0536037FBAF5BD6B25ABE70 /* AttachmentImageSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EA26ABE8A1165E21F8E0974 /* AttachmentImageSupport.swift */; };
+		E187BB996D5D36446734D079 /* ConversationSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 341D350204A59C7713F0EDA1 /* ConversationSearchView.swift */; };
+		E291BD3D0E2CA1247F2EFAEB /* AccountSwitcherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E3C7F13B1BF6379E4BF1822 /* AccountSwitcherView.swift */; };
+		E2EC7234711A9006697BCF64 /* AutomationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB825CDF771618397FEA968 /* AutomationsView.swift */; };
+		E4FC37697D5EC2C94554F649 /* NuiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532A9E490D46860D0EAEC1C0 /* NuiApp.swift */; };
+		E57C6A9CFB054B243F27B67D /* DotScopeSimulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F927F3730633D1DDAAB75DD /* DotScopeSimulation.swift */; };
+		E6C5A4B256947A09932C39CD /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA4E0F6D943FD1CD7476A62 /* WorkspaceView.swift */; };
+		EC1F6FB79F15AA093B609950 /* CitationTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32847A2512C94DE5C0C781B /* CitationTextView.swift */; };
+		EC80FCF2E47BACF9ECFB520D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F820E8827D139C511CAA3FED /* OnboardingView.swift */; };
+		EDC527690700E4E4E63DF9F4 /* MarkdownMessageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF206B66497303590292776D /* MarkdownMessageView.swift */; };
+		F1B92C01FD5FC8AE9856A03B /* NuiComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6D9157CF0E610AA8C98BFB /* NuiComponents.swift */; };
+		F3773855B59A4DB9FEC18D16 /* DotScopeBeamField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C395780E813CBDE43747B14 /* DotScopeBeamField.swift */; };
+		F6B3F72672D084A83AC79607 /* ComposerPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 709606C149BA1D0D9EC897D7 /* ComposerPickers.swift */; };
+		F6B605B222E635767069116D /* ChatErrorCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1FF104A45401C3F6E32F241 /* ChatErrorCard.swift */; };
+		F897993A2416FC425E9A2AB8 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F888BD8CB2DF8B4934C2AEA7 /* ShareViewController.swift */; };
+		F9E04F9DF782501B9D24837F /* NuiVoiceActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2341EB2F18965F69573004C9 /* NuiVoiceActivityAttributes.swift */; };
+		FAA31A8DEE95FDA66C35E4F9 /* SelectableUserMessageText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30316B9CA6FAE31512F8ABBC /* SelectableUserMessageText.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		024A60974063D40DDC903FD7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EDF734C6DBECF0C2F636E50E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 602AED4091B47D60A77D4910;
+			remoteInfo = "Nui-iOS";
+		};
+		279BD5326301D2B4B086929D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EDF734C6DBECF0C2F636E50E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 76BECCE48C628D66905C6603;
+			remoteInfo = NuiShareExtension;
+		};
+		A7038E0150F311BED6402D7F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EDF734C6DBECF0C2F636E50E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4C50CFC21822C9CAC5F17C19;
+			remoteInfo = "Nui-macOS";
+		};
+		F0E3F65FDD6EE4B127BE1518 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EDF734C6DBECF0C2F636E50E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7BD555B1B29C14E41E89BB79;
+			remoteInfo = NuiWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F70588232A672075CAAFF3A4 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA2743DCD3A0FB53C8D94D64 /* NuiShareExtension.appex in Embed Foundation Extensions */,
+				24E7E480946C069E5F6EE8A8 /* NuiWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		01B1B9531D56DF35D010DDAA /* DictationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationController.swift; sourceTree = "<group>"; };
+		04D19697B16ACC24933EEB9E /* MessageSourcesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageSourcesView.swift; sourceTree = "<group>"; };
+		05C5831B658A72BA38E64CF6 /* AttachmentThumbnail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentThumbnail.swift; sourceTree = "<group>"; };
+		081843DE929FC589A66FA128 /* ComposerPasteboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerPasteboard.swift; sourceTree = "<group>"; };
+		0D32016B58EBC6135197DEC1 /* MCPServersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPServersView.swift; sourceTree = "<group>"; };
+		0E0171F401542ECF56929535 /* NuiBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiBrowserView.swift; sourceTree = "<group>"; };
+		0F927F3730633D1DDAAB75DD /* DotScopeSimulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotScopeSimulation.swift; sourceTree = "<group>"; };
+		1727D21109F10FFB111AD399 /* ModelPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelPicker.swift; sourceTree = "<group>"; };
+		19342AEB114DF56AB3A9E8FF /* NuiLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiLiveActivityWidget.swift; sourceTree = "<group>"; };
+		1B772D33C9983174F625E9FB /* ReadAloudBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadAloudBanner.swift; sourceTree = "<group>"; };
+		1EB825CDF771618397FEA968 /* AutomationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationsView.swift; sourceTree = "<group>"; };
+		1ED1B39ED939C45D68A0BEE1 /* MacSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSnapshot.swift; sourceTree = "<group>"; };
+		1F987613294C47AB9A159076 /* NuiToast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiToast.swift; sourceTree = "<group>"; };
+		2341EB2F18965F69573004C9 /* NuiVoiceActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiVoiceActivityAttributes.swift; sourceTree = "<group>"; };
+		279A0CC446AB6E625DE250D3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		28195A0A149309F089313EB2 /* NuiColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiColors.swift; sourceTree = "<group>"; };
+		2880BE92F0CC2A779B169762 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		2DE76629734A983C4FEAE109 /* FoldersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldersView.swift; sourceTree = "<group>"; };
+		2F7EB5427459687B837D8959 /* ChatComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatComposer.swift; sourceTree = "<group>"; };
+		30316B9CA6FAE31512F8ABBC /* SelectableUserMessageText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectableUserMessageText.swift; sourceTree = "<group>"; };
+		341D350204A59C7713F0EDA1 /* ConversationSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationSearchView.swift; sourceTree = "<group>"; };
+		382D03BFD7939D9D68962F95 /* BackendAdminModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendAdminModel.swift; sourceTree = "<group>"; };
+		382EBB3786E20449A3EC96E8 /* NuiMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiMotion.swift; sourceTree = "<group>"; };
+		39DA81143638CA2178033402 /* RealtimeAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeAudioEngine.swift; sourceTree = "<group>"; };
+		3B736D8041F7B0D3100FD0D4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3E4ED625D4B17910A79A4929 /* NuiWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiWidgets.swift; sourceTree = "<group>"; };
+		41F1D80C0A0D40B98AB37BE6 /* DotScopeShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = DotScopeShaders.metal; sourceTree = "<group>"; };
+		441E2515F49C732121524829 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		48646A22415324B3D94E97D7 /* Info-iOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "Info-iOS.plist"; sourceTree = "<group>"; };
+		4CE627EA1C520BD05234FADA /* LinkHoverCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkHoverCard.swift; sourceTree = "<group>"; };
+		4E2216E9BE42F0F32FA9B5AA /* Nui-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Nui-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E69C2FF33248EF88BBC5297 /* ChatMediaPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMediaPreviews.swift; sourceTree = "<group>"; };
+		4EA26ABE8A1165E21F8E0974 /* AttachmentImageSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentImageSupport.swift; sourceTree = "<group>"; };
+		522816C759E52847B522E129 /* MacSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSidebar.swift; sourceTree = "<group>"; };
+		532A9E490D46860D0EAEC1C0 /* NuiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiApp.swift; sourceTree = "<group>"; };
+		5580FABB6E158079DC24EBF8 /* MessageInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageInfoView.swift; sourceTree = "<group>"; };
+		569D0132A5F249E220AB886B /* NuiWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = NuiWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		59E2979B084C1661A143820D /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
+		5CE6F16A4E70DC183E8D4A1B /* NuiTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiTypography.swift; sourceTree = "<group>"; };
+		5E402A1EBB1878DF254D4C8B /* GatewayDecisionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayDecisionsView.swift; sourceTree = "<group>"; };
+		5F84865BE661250632383667 /* ConnectionEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionEditorView.swift; sourceTree = "<group>"; };
+		65ACAD9DE0F1C980C8CF0821 /* NotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesView.swift; sourceTree = "<group>"; };
+		65B4E851718474848DD7F609 /* NuiCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NuiCore; path = Packages/NuiCore; sourceTree = SOURCE_ROOT; };
+		683770028F38BCBDB6524050 /* AttachmentViewerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentViewerView.swift; sourceTree = "<group>"; };
+		68A3193A148537B0C99B6627 /* VoiceDockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceDockView.swift; sourceTree = "<group>"; };
+		68DA503FCD029DB858E9980E /* SpeechServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechServices.swift; sourceTree = "<group>"; };
+		6C0CAF6F00CA77CCDFA55165 /* ChatEmptyState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatEmptyState.swift; sourceTree = "<group>"; };
+		6C9351B8EE3F119DF4F5EE23 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		6CDF1D6DBE6781DB2D0A894D /* NuiFirstRunUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiFirstRunUITests.swift; sourceTree = "<group>"; };
+		6DA4E0F6D943FD1CD7476A62 /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
+		709606C149BA1D0D9EC897D7 /* ComposerPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerPickers.swift; sourceTree = "<group>"; };
+		7277BC5B3B0C6606FF981C63 /* MacSmokeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSmokeUITests.swift; sourceTree = "<group>"; };
+		7A6D25CAE15AA44B50438153 /* GlobalHotkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotkey.swift; sourceTree = "<group>"; };
+		7CC54C308E10C5512E5BECA1 /* DotScopeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotScopeView.swift; sourceTree = "<group>"; };
+		7DB1B89294B9BE8BA04A5707 /* NuiWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NuiWidgets.entitlements; sourceTree = "<group>"; };
+		81718C381D28ABD33C1535E6 /* AttachmentProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentProcessor.swift; sourceTree = "<group>"; };
+		8293E40B386D758DADBEB411 /* MacAutomationsWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAutomationsWorkspace.swift; sourceTree = "<group>"; };
+		832439FE7357B39861248289 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		84111AC4C7EE81FA052E4E15 /* chime.caf */ = {isa = PBXFileReference; path = chime.caf; sourceTree = "<group>"; };
+		8AAF908EAAF6F3F8815B9207 /* NOTICE-voice-call.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "NOTICE-voice-call.md"; sourceTree = "<group>"; };
+		8C395780E813CBDE43747B14 /* DotScopeBeamField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotScopeBeamField.swift; sourceTree = "<group>"; };
+		8CC7D83E1155125B5F8C744E /* HandsFreeVoiceAdapters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsFreeVoiceAdapters.swift; sourceTree = "<group>"; };
+		8DE442694FBD2BB7E384E5CA /* NuiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NuiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9DF18C0EAC84ED2C9977BDE2 /* Nui.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Nui.entitlements; sourceTree = "<group>"; };
+		9E3C7F13B1BF6379E4BF1822 /* AccountSwitcherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSwitcherView.swift; sourceTree = "<group>"; };
+		A12CCF4AD1763F065DECF7C5 /* NuiVoiceActivityCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiVoiceActivityCommands.swift; sourceTree = "<group>"; };
+		A1FF104A45401C3F6E32F241 /* ChatErrorCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatErrorCard.swift; sourceTree = "<group>"; };
+		A408E16953028B87D5DA5310 /* BackendSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendSettingsView.swift; sourceTree = "<group>"; };
+		A462A942B4E0D801FC16E10F /* NuiIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiIntents.swift; sourceTree = "<group>"; };
+		AA7F4AAF2DD1FE2208B9BDE7 /* ArchivedConversationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchivedConversationsView.swift; sourceTree = "<group>"; };
+		AC3BD99BAE4BB278EB473C64 /* ConversationInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationInfoView.swift; sourceTree = "<group>"; };
+		B32847A2512C94DE5C0C781B /* CitationTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitationTextView.swift; sourceTree = "<group>"; };
+		B497B43C58CB872F22DA5BA9 /* ComposerTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerTextView.swift; sourceTree = "<group>"; };
+		B5478460BB3350652F4549F7 /* RealtimeCallDockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeCallDockView.swift; sourceTree = "<group>"; };
+		BB7C652247C0815C7F5FDFAB /* NuiVoiceLaunchInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiVoiceLaunchInbox.swift; sourceTree = "<group>"; };
+		BC3ACAB0370B137F38E21AB9 /* Nui-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "Nui-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		BD62BF9D88C6854EBED8D47C /* RealtimeCallController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeCallController.swift; sourceTree = "<group>"; };
+		BDF345A3B9106435D036D35D /* NuiVoiceLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiVoiceLiveActivity.swift; sourceTree = "<group>"; };
+		BE3B9B4AC872CB627BEBB189 /* NOTICE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = NOTICE.md; sourceTree = "<group>"; };
+		C26D646CDC426D71390ACFB3 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		C2EE466ACAD8671386384A0E /* NuiMacUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NuiMacUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C95568CABA8EB542BB261132 /* PhoneDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDrawer.swift; sourceTree = "<group>"; };
+		CAA70C0C08F2C60BCF615D3F /* QuickChatPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickChatPanel.swift; sourceTree = "<group>"; };
+		CC831BFE5EFB24AC9355BF36 /* NuiMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NuiMac.entitlements; sourceTree = "<group>"; };
+		CFFDF288AD945075E8E7E9F2 /* ChimePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChimePlayer.swift; sourceTree = "<group>"; };
+		D7F83386C5DAC37147DEA634 /* MacNotesWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacNotesWorkspace.swift; sourceTree = "<group>"; };
+		DC6D9157CF0E610AA8C98BFB /* NuiComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiComponents.swift; sourceTree = "<group>"; };
+		DCC3E583CD1CF80606A2F887 /* ServerRecordingCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerRecordingCapture.swift; sourceTree = "<group>"; };
+		DEB3F899286531C468CAC6D2 /* NuiShareExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = NuiShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		DF206B66497303590292776D /* MarkdownMessageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownMessageView.swift; sourceTree = "<group>"; };
+		E002A55E9D543B07870E96C1 /* QuickChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickChatView.swift; sourceTree = "<group>"; };
+		E37E4B15623268E158393234 /* DictationLevels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationLevels.swift; sourceTree = "<group>"; };
+		F820E8827D139C511CAA3FED /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		F888BD8CB2DF8B4934C2AEA7 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		07D6E2BA644FFDA893CECA56 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8BE20BB1DCA7D34FB6355C4B /* NuiCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1B18D72CECA7DA7220DBF78C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				58D515FF0CC17DCF44FC942C /* NuiCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FC5FBA22A956D7D08461CD1B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0310B21B9A7D7B38AE782648 /* NuiCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0196F4D9DD5899C3993AE331 /* Gateway */ = {
+			isa = PBXGroup;
+			children = (
+				5E402A1EBB1878DF254D4C8B /* GatewayDecisionsView.swift */,
+			);
+			path = Gateway;
+			sourceTree = "<group>";
+		};
+		0608E0E11993818289DD44EE /* Connections */ = {
+			isa = PBXGroup;
+			children = (
+				9E3C7F13B1BF6379E4BF1822 /* AccountSwitcherView.swift */,
+				5F84865BE661250632383667 /* ConnectionEditorView.swift */,
+			);
+			path = Connections;
+			sourceTree = "<group>";
+		};
+		1205A532C9B17393FB64A9C4 /* Folders */ = {
+			isa = PBXGroup;
+			children = (
+				2DE76629734A983C4FEAE109 /* FoldersView.swift */,
+			);
+			path = Folders;
+			sourceTree = "<group>";
+		};
+		1E7DB7BD0B1B1448E643C10E /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				0E0171F401542ECF56929535 /* NuiBrowserView.swift */,
+				DC6D9157CF0E610AA8C98BFB /* NuiComponents.swift */,
+				1F987613294C47AB9A159076 /* NuiToast.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		1EA88453287BC38DE92A588D /* Voice */ = {
+			isa = PBXGroup;
+			children = (
+				01B1B9531D56DF35D010DDAA /* DictationController.swift */,
+				E37E4B15623268E158393234 /* DictationLevels.swift */,
+				8CC7D83E1155125B5F8C744E /* HandsFreeVoiceAdapters.swift */,
+				8AAF908EAAF6F3F8815B9207 /* NOTICE-voice-call.md */,
+				BB7C652247C0815C7F5FDFAB /* NuiVoiceLaunchInbox.swift */,
+				BDF345A3B9106435D036D35D /* NuiVoiceLiveActivity.swift */,
+				39DA81143638CA2178033402 /* RealtimeAudioEngine.swift */,
+				BD62BF9D88C6854EBED8D47C /* RealtimeCallController.swift */,
+				B5478460BB3350652F4549F7 /* RealtimeCallDockView.swift */,
+				DCC3E583CD1CF80606A2F887 /* ServerRecordingCapture.swift */,
+				68DA503FCD029DB858E9980E /* SpeechServices.swift */,
+				68A3193A148537B0C99B6627 /* VoiceDockView.swift */,
+				924EE3745230A3B276347289 /* DictationScope */,
+			);
+			path = Voice;
+			sourceTree = "<group>";
+		};
+		2856D1771FAD3366FF9FA957 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BC3ACAB0370B137F38E21AB9 /* Nui-iOS.app */,
+				4E2216E9BE42F0F32FA9B5AA /* Nui-macOS.app */,
+				C2EE466ACAD8671386384A0E /* NuiMacUITests.xctest */,
+				DEB3F899286531C468CAC6D2 /* NuiShareExtension.appex */,
+				8DE442694FBD2BB7E384E5CA /* NuiUITests.xctest */,
+				569D0132A5F249E220AB886B /* NuiWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		2F4CE5BC3B4B468C49F25B58 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				2341EB2F18965F69573004C9 /* NuiVoiceActivityAttributes.swift */,
+				A12CCF4AD1763F065DECF7C5 /* NuiVoiceActivityCommands.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		3C11B00EF221003D98220817 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				84111AC4C7EE81FA052E4E15 /* chime.caf */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		48213ED0D60CFBE5986E33E7 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				AA7F4AAF2DD1FE2208B9BDE7 /* ArchivedConversationsView.swift */,
+				683770028F38BCBDB6524050 /* AttachmentViewerView.swift */,
+				2F7EB5427459687B837D8959 /* ChatComposer.swift */,
+				6C0CAF6F00CA77CCDFA55165 /* ChatEmptyState.swift */,
+				709606C149BA1D0D9EC897D7 /* ComposerPickers.swift */,
+				AC3BD99BAE4BB278EB473C64 /* ConversationInfoView.swift */,
+				341D350204A59C7713F0EDA1 /* ConversationSearchView.swift */,
+				522816C759E52847B522E129 /* MacSidebar.swift */,
+				5580FABB6E158079DC24EBF8 /* MessageInfoView.swift */,
+				1727D21109F10FFB111AD399 /* ModelPicker.swift */,
+				C95568CABA8EB542BB261132 /* PhoneDrawer.swift */,
+				1B772D33C9983174F625E9FB /* ReadAloudBanner.swift */,
+				6DA4E0F6D943FD1CD7476A62 /* WorkspaceView.swift */,
+				7D5C30FE666D2C1C7E197E76 /* Components */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		5216FD970453538F8C0D7CDE /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				832439FE7357B39861248289 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		6A8D48B1292119E2FD028C20 /* BackendSettings */ = {
+			isa = PBXGroup;
+			children = (
+				382D03BFD7939D9D68962F95 /* BackendAdminModel.swift */,
+				A408E16953028B87D5DA5310 /* BackendSettingsView.swift */,
+				0D32016B58EBC6135197DEC1 /* MCPServersView.swift */,
+			);
+			path = BackendSettings;
+			sourceTree = "<group>";
+		};
+		6D169379A746408482A19E39 /* Root */ = {
+			isa = PBXGroup;
+			children = (
+				6C9351B8EE3F119DF4F5EE23 /* RootView.swift */,
+			);
+			path = Root;
+			sourceTree = "<group>";
+		};
+		6D65115B1F8A60512586B96A /* Notes */ = {
+			isa = PBXGroup;
+			children = (
+				D7F83386C5DAC37147DEA634 /* MacNotesWorkspace.swift */,
+				65ACAD9DE0F1C980C8CF0821 /* NotesView.swift */,
+			);
+			path = Notes;
+			sourceTree = "<group>";
+		};
+		7039949E41DB59DE5B3637DC /* App */ = {
+			isa = PBXGroup;
+			children = (
+				C26D646CDC426D71390ACFB3 /* AppModel.swift */,
+				3B736D8041F7B0D3100FD0D4 /* Assets.xcassets */,
+				48646A22415324B3D94E97D7 /* Info-iOS.plist */,
+				9DF18C0EAC84ED2C9977BDE2 /* Nui.entitlements */,
+				532A9E490D46860D0EAEC1C0 /* NuiApp.swift */,
+				CC831BFE5EFB24AC9355BF36 /* NuiMac.entitlements */,
+				CE456566C2DE8A32BF93ADDF /* DesignSystem */,
+				F7BEAF1AC7D5CBC49D9DC39A /* Features */,
+				CEEAAB21D842174DDDBF5E01 /* Intents */,
+				F8736F5C454F4784E7EDCFDE /* Platform */,
+				3C11B00EF221003D98220817 /* Resources */,
+				6D169379A746408482A19E39 /* Root */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		729ECA5C49925D4BC8FD7151 /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				7A6D25CAE15AA44B50438153 /* GlobalHotkey.swift */,
+				1ED1B39ED939C45D68A0BEE1 /* MacSnapshot.swift */,
+				CAA70C0C08F2C60BCF615D3F /* QuickChatPanel.swift */,
+				E002A55E9D543B07870E96C1 /* QuickChatView.swift */,
+			);
+			path = macOS;
+			sourceTree = "<group>";
+		};
+		7D5C30FE666D2C1C7E197E76 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				4EA26ABE8A1165E21F8E0974 /* AttachmentImageSupport.swift */,
+				81718C381D28ABD33C1535E6 /* AttachmentProcessor.swift */,
+				05C5831B658A72BA38E64CF6 /* AttachmentThumbnail.swift */,
+				A1FF104A45401C3F6E32F241 /* ChatErrorCard.swift */,
+				4E69C2FF33248EF88BBC5297 /* ChatMediaPreviews.swift */,
+				B32847A2512C94DE5C0C781B /* CitationTextView.swift */,
+				081843DE929FC589A66FA128 /* ComposerPasteboard.swift */,
+				B497B43C58CB872F22DA5BA9 /* ComposerTextView.swift */,
+				4CE627EA1C520BD05234FADA /* LinkHoverCard.swift */,
+				DF206B66497303590292776D /* MarkdownMessageView.swift */,
+				04D19697B16ACC24933EEB9E /* MessageSourcesView.swift */,
+				30316B9CA6FAE31512F8ABBC /* SelectableUserMessageText.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		924EE3745230A3B276347289 /* DictationScope */ = {
+			isa = PBXGroup;
+			children = (
+				8C395780E813CBDE43747B14 /* DotScopeBeamField.swift */,
+				41F1D80C0A0D40B98AB37BE6 /* DotScopeShaders.metal */,
+				0F927F3730633D1DDAAB75DD /* DotScopeSimulation.swift */,
+				7CC54C308E10C5512E5BECA1 /* DotScopeView.swift */,
+				BE3B9B4AC872CB627BEBB189 /* NOTICE.md */,
+			);
+			path = DictationScope;
+			sourceTree = "<group>";
+		};
+		9A774C9398CADBB5AF3FA89A /* ShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				441E2515F49C732121524829 /* Info.plist */,
+				59E2979B084C1661A143820D /* ShareExtension.entitlements */,
+				F888BD8CB2DF8B4934C2AEA7 /* ShareViewController.swift */,
+			);
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		A394407D9BF1CAC045498010 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				F820E8827D139C511CAA3FED /* OnboardingView.swift */,
+				2880BE92F0CC2A779B169762 /* SignInView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		A8506EF597280E047E01D4D2 /* Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				279A0CC446AB6E625DE250D3 /* Info.plist */,
+				19342AEB114DF56AB3A9E8FF /* NuiLiveActivityWidget.swift */,
+				7DB1B89294B9BE8BA04A5707 /* NuiWidgets.entitlements */,
+				3E4ED625D4B17910A79A4929 /* NuiWidgets.swift */,
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		C1C7559D143DF0A4C2D183C8 /* NuiMacUITests */ = {
+			isa = PBXGroup;
+			children = (
+				7277BC5B3B0C6606FF981C63 /* MacSmokeUITests.swift */,
+			);
+			path = NuiMacUITests;
+			sourceTree = "<group>";
+		};
+		CBB196F48D67D4DC2BA08D08 = {
+			isa = PBXGroup;
+			children = (
+				7039949E41DB59DE5B3637DC /* App */,
+				C1C7559D143DF0A4C2D183C8 /* NuiMacUITests */,
+				FC32D1C6841256D2BC596F9C /* NuiUITests */,
+				D35310E73D55DBF1AD7845C8 /* Packages */,
+				2F4CE5BC3B4B468C49F25B58 /* Shared */,
+				9A774C9398CADBB5AF3FA89A /* ShareExtension */,
+				A8506EF597280E047E01D4D2 /* Widgets */,
+				2856D1771FAD3366FF9FA957 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CE456566C2DE8A32BF93ADDF /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				28195A0A149309F089313EB2 /* NuiColors.swift */,
+				382EBB3786E20449A3EC96E8 /* NuiMotion.swift */,
+				5CE6F16A4E70DC183E8D4A1B /* NuiTypography.swift */,
+				1E7DB7BD0B1B1448E643C10E /* Components */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		CEEAAB21D842174DDDBF5E01 /* Intents */ = {
+			isa = PBXGroup;
+			children = (
+				A462A942B4E0D801FC16E10F /* NuiIntents.swift */,
+			);
+			path = Intents;
+			sourceTree = "<group>";
+		};
+		D35310E73D55DBF1AD7845C8 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				65B4E851718474848DD7F609 /* NuiCore */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		DD99C72AB0CE1F4FEB893358 /* Automations */ = {
+			isa = PBXGroup;
+			children = (
+				1EB825CDF771618397FEA968 /* AutomationsView.swift */,
+				8293E40B386D758DADBEB411 /* MacAutomationsWorkspace.swift */,
+			);
+			path = Automations;
+			sourceTree = "<group>";
+		};
+		F7BEAF1AC7D5CBC49D9DC39A /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				DD99C72AB0CE1F4FEB893358 /* Automations */,
+				6A8D48B1292119E2FD028C20 /* BackendSettings */,
+				48213ED0D60CFBE5986E33E7 /* Chat */,
+				0608E0E11993818289DD44EE /* Connections */,
+				1205A532C9B17393FB64A9C4 /* Folders */,
+				0196F4D9DD5899C3993AE331 /* Gateway */,
+				6D65115B1F8A60512586B96A /* Notes */,
+				A394407D9BF1CAC045498010 /* Onboarding */,
+				5216FD970453538F8C0D7CDE /* Settings */,
+				1EA88453287BC38DE92A588D /* Voice */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		F8736F5C454F4784E7EDCFDE /* Platform */ = {
+			isa = PBXGroup;
+			children = (
+				CFFDF288AD945075E8E7E9F2 /* ChimePlayer.swift */,
+				729ECA5C49925D4BC8FD7151 /* macOS */,
+			);
+			path = Platform;
+			sourceTree = "<group>";
+		};
+		FC32D1C6841256D2BC596F9C /* NuiUITests */ = {
+			isa = PBXGroup;
+			children = (
+				6CDF1D6DBE6781DB2D0A894D /* NuiFirstRunUITests.swift */,
+			);
+			path = NuiUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4C50CFC21822C9CAC5F17C19 /* Nui-macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4B64CE9EEA8056FE33E8A36D /* Build configuration list for PBXNativeTarget "Nui-macOS" */;
+			buildPhases = (
+				2AC5ECD7BAAE21D88F602E3F /* Sources */,
+				299D25382DB3574348255D2E /* Resources */,
+				FC5FBA22A956D7D08461CD1B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Nui-macOS";
+			packageProductDependencies = (
+				DDF73EBD13144A7872AD7DD6 /* NuiCore */,
+			);
+			productName = "Nui-macOS";
+			productReference = 4E2216E9BE42F0F32FA9B5AA /* Nui-macOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		602AED4091B47D60A77D4910 /* Nui-iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD8CFD970A75BAF74BB32BC2 /* Build configuration list for PBXNativeTarget "Nui-iOS" */;
+			buildPhases = (
+				35E12D39D2BC184DBB321862 /* Sources */,
+				C6AA843ECA9BE619F8ABB93F /* Resources */,
+				1B18D72CECA7DA7220DBF78C /* Frameworks */,
+				F70588232A672075CAAFF3A4 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1FBD98FC75CE36E590B241EA /* PBXTargetDependency */,
+				AF8932BC7BD56AC41A558D3D /* PBXTargetDependency */,
+			);
+			name = "Nui-iOS";
+			packageProductDependencies = (
+				39886307C89D6F3D3851F664 /* NuiCore */,
+			);
+			productName = "Nui-iOS";
+			productReference = BC3ACAB0370B137F38E21AB9 /* Nui-iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		668E823E550B1730FA4ACF6F /* NuiMacUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5167F0B6626F126FD3DABC75 /* Build configuration list for PBXNativeTarget "NuiMacUITests" */;
+			buildPhases = (
+				2371477E91303833A1108E75 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CDB0451DBE05A5FEE7535257 /* PBXTargetDependency */,
+			);
+			name = NuiMacUITests;
+			packageProductDependencies = (
+			);
+			productName = NuiMacUITests;
+			productReference = C2EE466ACAD8671386384A0E /* NuiMacUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		76BECCE48C628D66905C6603 /* NuiShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7EBF1B060D52D92B2CD8F48C /* Build configuration list for PBXNativeTarget "NuiShareExtension" */;
+			buildPhases = (
+				B412250811B9887D223FC2D5 /* Sources */,
+				07D6E2BA644FFDA893CECA56 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NuiShareExtension;
+			packageProductDependencies = (
+				5120A8D408F5368E5F8DA2D1 /* NuiCore */,
+			);
+			productName = NuiShareExtension;
+			productReference = DEB3F899286531C468CAC6D2 /* NuiShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		7BD555B1B29C14E41E89BB79 /* NuiWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D8A11699185D097C47BA3C4 /* Build configuration list for PBXNativeTarget "NuiWidgets" */;
+			buildPhases = (
+				D30036B70ED95A129CA9F5F8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NuiWidgets;
+			packageProductDependencies = (
+			);
+			productName = NuiWidgets;
+			productReference = 569D0132A5F249E220AB886B /* NuiWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		86BF6CE06B2A94005C19EEA1 /* NuiUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E2E05603BFC61EAD1E4CCABD /* Build configuration list for PBXNativeTarget "NuiUITests" */;
+			buildPhases = (
+				7EE3403C11BE9853400F78B8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A8269F0803706B490EAE7F66 /* PBXTargetDependency */,
+			);
+			name = NuiUITests;
+			packageProductDependencies = (
+			);
+			productName = NuiUITests;
+			productReference = 8DE442694FBD2BB7E384E5CA /* NuiUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EDF734C6DBECF0C2F636E50E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					668E823E550B1730FA4ACF6F = {
+						TestTargetID = 4C50CFC21822C9CAC5F17C19;
+					};
+					86BF6CE06B2A94005C19EEA1 = {
+						TestTargetID = 602AED4091B47D60A77D4910;
+					};
+				};
+			};
+			buildConfigurationList = E8625B6FE1A428BCCE9B0630 /* Build configuration list for PBXProject "Nui" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = CBB196F48D67D4DC2BA08D08;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7E1DDC7615E107307F7F81AD /* XCLocalSwiftPackageReference "Packages/NuiCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2856D1771FAD3366FF9FA957 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				602AED4091B47D60A77D4910 /* Nui-iOS */,
+				76BECCE48C628D66905C6603 /* NuiShareExtension */,
+				7BD555B1B29C14E41E89BB79 /* NuiWidgets */,
+				86BF6CE06B2A94005C19EEA1 /* NuiUITests */,
+				668E823E550B1730FA4ACF6F /* NuiMacUITests */,
+				4C50CFC21822C9CAC5F17C19 /* Nui-macOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		299D25382DB3574348255D2E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A502DFE95B998F362A553721 /* Assets.xcassets in Resources */,
+				0530FE76F376F303D525BC6F /* Info-iOS.plist in Resources */,
+				D5FBDC11D0B0E7CFD6174E9E /* NOTICE-voice-call.md in Resources */,
+				7273B26ADEF5C75B4EEE9D13 /* NOTICE.md in Resources */,
+				6F1D511DD598932F96F49387 /* chime.caf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C6AA843ECA9BE619F8ABB93F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				42B5F4C146E90D3B43AEEC99 /* Assets.xcassets in Resources */,
+				86C05A0FF12EAAEA7AEC3054 /* NOTICE-voice-call.md in Resources */,
+				907A7D96E83F40A49398BEA5 /* NOTICE.md in Resources */,
+				3204A08B4900E91EA7504020 /* chime.caf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2371477E91303833A1108E75 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4C263B5CC5F1FFC210ABFA2F /* MacSmokeUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2AC5ECD7BAAE21D88F602E3F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E291BD3D0E2CA1247F2EFAEB /* AccountSwitcherView.swift in Sources */,
+				92CECA13E7575D32CEFDB297 /* AppModel.swift in Sources */,
+				D87CA5036E7B8E922384FACB /* ArchivedConversationsView.swift in Sources */,
+				0D29F0E427A60E305EDDAD85 /* AttachmentImageSupport.swift in Sources */,
+				33C1DEFAF966C31616003622 /* AttachmentProcessor.swift in Sources */,
+				D669549223350E68E1E7341A /* AttachmentThumbnail.swift in Sources */,
+				11C1C6846D7F56C02058A9A8 /* AttachmentViewerView.swift in Sources */,
+				ADB6AB230EA16FCF8C32F483 /* AutomationsView.swift in Sources */,
+				4353C99B5BBB67EEA5324F9D /* BackendAdminModel.swift in Sources */,
+				172FC73773F81F8CDB679CEC /* BackendSettingsView.swift in Sources */,
+				9A31FA42971EDA8FCC6DAEDC /* ChatComposer.swift in Sources */,
+				B998DDE253ACE4181A3E79FE /* ChatEmptyState.swift in Sources */,
+				28EE3DF0D1C4F609251DECD3 /* ChatErrorCard.swift in Sources */,
+				D12B1CC7C36E75D8F9713674 /* ChatMediaPreviews.swift in Sources */,
+				75DB1A0A810CDEF08AEB7BB5 /* ChimePlayer.swift in Sources */,
+				EC1F6FB79F15AA093B609950 /* CitationTextView.swift in Sources */,
+				43AE81DDE8E040880CB110E4 /* ComposerPasteboard.swift in Sources */,
+				1B4EE238FCF04715AF80E352 /* ComposerPickers.swift in Sources */,
+				D8FACBFFF64133B7DDABB77D /* ComposerTextView.swift in Sources */,
+				46B72F843ED43B4EA300D596 /* ConnectionEditorView.swift in Sources */,
+				D3239BB9841D72AB27B98595 /* ConversationInfoView.swift in Sources */,
+				E187BB996D5D36446734D079 /* ConversationSearchView.swift in Sources */,
+				A428D51C4358053F3032EB88 /* DictationController.swift in Sources */,
+				72332AA3C9FDB05AD24F7B20 /* DictationLevels.swift in Sources */,
+				F3773855B59A4DB9FEC18D16 /* DotScopeBeamField.swift in Sources */,
+				5C8D965DDF2977747642D8A8 /* DotScopeShaders.metal in Sources */,
+				9BE2E19845F29287EBD62291 /* DotScopeSimulation.swift in Sources */,
+				D1ED5293A5C715D6919F2D11 /* DotScopeView.swift in Sources */,
+				488FB1FA560D121EB4A8CF0F /* FoldersView.swift in Sources */,
+				A38E02AC38481E7D13B739DB /* GatewayDecisionsView.swift in Sources */,
+				C2AFADED5A867FD5FB0865C5 /* GlobalHotkey.swift in Sources */,
+				42AD6C64395482BA1A781AB7 /* HandsFreeVoiceAdapters.swift in Sources */,
+				57787F1A3DDFB21ABFF0E049 /* LinkHoverCard.swift in Sources */,
+				CA6554FE7CF80A7B9B7037F7 /* MCPServersView.swift in Sources */,
+				7E7F81A1BB57114EB2C69DD9 /* MacAutomationsWorkspace.swift in Sources */,
+				64DC859DE317FF3B4726EC0C /* MacNotesWorkspace.swift in Sources */,
+				6AAE637268E0B4F1BF8D9537 /* MacSidebar.swift in Sources */,
+				7E6D3E7F693AA31C0032F69B /* MacSnapshot.swift in Sources */,
+				EDC527690700E4E4E63DF9F4 /* MarkdownMessageView.swift in Sources */,
+				0A7B5E48CC4DEE941BF79B33 /* MessageInfoView.swift in Sources */,
+				904A3702E17E88AE5A24A958 /* MessageSourcesView.swift in Sources */,
+				5DF122A5D0C7B0C2011BCA16 /* ModelPicker.swift in Sources */,
+				632D033280E957F8167F66A3 /* NotesView.swift in Sources */,
+				9EE09C0F379D02B9411D481D /* NuiApp.swift in Sources */,
+				B2340305D9226D46D8EF0D3F /* NuiBrowserView.swift in Sources */,
+				6E5451EA3CB8A660574AD6DA /* NuiColors.swift in Sources */,
+				DD6A76657A75C3AD76746076 /* NuiComponents.swift in Sources */,
+				9B6BF58AB2B4B10260A8AE75 /* NuiIntents.swift in Sources */,
+				1F999FFAA63C81A4EA19CD6A /* NuiMotion.swift in Sources */,
+				588E1317CDE7E3A459EEFA04 /* NuiToast.swift in Sources */,
+				06E0773B8016BDCA2C86BF30 /* NuiTypography.swift in Sources */,
+				1B05ED9A88E51F35BEAF7EB4 /* NuiVoiceLaunchInbox.swift in Sources */,
+				B65B9D1006237B72DB0FDE19 /* NuiVoiceLiveActivity.swift in Sources */,
+				EC80FCF2E47BACF9ECFB520D /* OnboardingView.swift in Sources */,
+				80E54EBB4AEE927107013878 /* PhoneDrawer.swift in Sources */,
+				3BEDAC8963C55A54B622CDE8 /* QuickChatPanel.swift in Sources */,
+				81ACF60DDCC7D7DC57F8DB40 /* QuickChatView.swift in Sources */,
+				944E376F0743539C1491C8AB /* ReadAloudBanner.swift in Sources */,
+				02EF5B81CDD8A545A545551C /* RealtimeAudioEngine.swift in Sources */,
+				43E2CA83E68C2CD23B0C3E71 /* RealtimeCallController.swift in Sources */,
+				6EE39EE6367DA2D12E3F0636 /* RealtimeCallDockView.swift in Sources */,
+				3669A17AD595E6A269E7B6BA /* RootView.swift in Sources */,
+				CAC7D34C07325648BB8E3E86 /* SelectableUserMessageText.swift in Sources */,
+				9088DDC25933F1FE2AE07DFC /* ServerRecordingCapture.swift in Sources */,
+				74F34431EF2F4FE97A785757 /* SettingsView.swift in Sources */,
+				7354845520AC9776ACB159EE /* SignInView.swift in Sources */,
+				B30FBD4CC599A9AB6F2F5D82 /* SpeechServices.swift in Sources */,
+				414AC200E2FD563715ADB4CC /* VoiceDockView.swift in Sources */,
+				360242446848CA2B736B2035 /* WorkspaceView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		35E12D39D2BC184DBB321862 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				822737F8FC1D8C2701CC2F94 /* AccountSwitcherView.swift in Sources */,
+				AF8D6CE96A9CE87EE50D194F /* AppModel.swift in Sources */,
+				67B8D8646A586E639DF127E3 /* ArchivedConversationsView.swift in Sources */,
+				E0536037FBAF5BD6B25ABE70 /* AttachmentImageSupport.swift in Sources */,
+				29BCBE0E506558746CE207CA /* AttachmentProcessor.swift in Sources */,
+				148A37CABA96E62E52A05CEB /* AttachmentThumbnail.swift in Sources */,
+				53332AE35AC0D5430F92C421 /* AttachmentViewerView.swift in Sources */,
+				E2EC7234711A9006697BCF64 /* AutomationsView.swift in Sources */,
+				CDA28D6B0F26073361BCA0CA /* BackendAdminModel.swift in Sources */,
+				41C757E0131D6193F62F369D /* BackendSettingsView.swift in Sources */,
+				B700AC80718A5AC2228F8AE9 /* ChatComposer.swift in Sources */,
+				30E2E49DBADEDE728A49B7DD /* ChatEmptyState.swift in Sources */,
+				F6B605B222E635767069116D /* ChatErrorCard.swift in Sources */,
+				5789AE270D46C7C6CA83D77B /* ChatMediaPreviews.swift in Sources */,
+				38A72F49F3146AFF756A38C6 /* ChimePlayer.swift in Sources */,
+				3FE424C5E1F53D8D36541FD9 /* CitationTextView.swift in Sources */,
+				90CCCA9BDE7366C9CFEEDB31 /* ComposerPasteboard.swift in Sources */,
+				F6B3F72672D084A83AC79607 /* ComposerPickers.swift in Sources */,
+				448432D80A1A7D6F5159DAD3 /* ComposerTextView.swift in Sources */,
+				43044B853EC7D026DED4DB4A /* ConnectionEditorView.swift in Sources */,
+				0788DA3BE3B62F88A6095D14 /* ConversationInfoView.swift in Sources */,
+				DF790B76A858F3FC8B86C8B2 /* ConversationSearchView.swift in Sources */,
+				C320156D3F7C767A994DC0F2 /* DictationController.swift in Sources */,
+				4A97382BA0C778EC91046DC3 /* DictationLevels.swift in Sources */,
+				169F78D4E24AE01A368CACC3 /* DotScopeBeamField.swift in Sources */,
+				402C1AE24A99747A30B8BF3C /* DotScopeShaders.metal in Sources */,
+				E57C6A9CFB054B243F27B67D /* DotScopeSimulation.swift in Sources */,
+				0C82C07E693CA5326158BC88 /* DotScopeView.swift in Sources */,
+				A7BBF25840D9A5E0AA03435D /* FoldersView.swift in Sources */,
+				BAD3E128095F1CF58C233E39 /* GatewayDecisionsView.swift in Sources */,
+				AD68A001FB68CBB9EC7F8635 /* GlobalHotkey.swift in Sources */,
+				88486F7B2527DB37CCF82E28 /* HandsFreeVoiceAdapters.swift in Sources */,
+				34497BBE9E76C2B393F9FD83 /* LinkHoverCard.swift in Sources */,
+				A7698D02F5DFDE821635F263 /* MCPServersView.swift in Sources */,
+				66C83760185FB1EFCEDFF79C /* MacAutomationsWorkspace.swift in Sources */,
+				D3E6FF6CEEB07E4E1EB69D89 /* MacNotesWorkspace.swift in Sources */,
+				7F7B6A4ED707A449006DC507 /* MacSidebar.swift in Sources */,
+				186D3B12582A33CA5A96B572 /* MacSnapshot.swift in Sources */,
+				39FCC1AE623601344BCA7C71 /* MarkdownMessageView.swift in Sources */,
+				BAAB447A5D38B7E045ECCA8E /* MessageInfoView.swift in Sources */,
+				DDCA4EC78744A47B5CE2500C /* MessageSourcesView.swift in Sources */,
+				CA66451D8FA14A74EC544DB3 /* ModelPicker.swift in Sources */,
+				829EC48626A9E5F582776349 /* NotesView.swift in Sources */,
+				E4FC37697D5EC2C94554F649 /* NuiApp.swift in Sources */,
+				66F1574FECBE69109E7FD522 /* NuiBrowserView.swift in Sources */,
+				C4D2660DFEB449BA0C6CB4EF /* NuiColors.swift in Sources */,
+				F1B92C01FD5FC8AE9856A03B /* NuiComponents.swift in Sources */,
+				6AC365357BC6E1460869958A /* NuiIntents.swift in Sources */,
+				1164144824C48DFABDC37801 /* NuiMotion.swift in Sources */,
+				9079BD3100C97EFF828ED67F /* NuiToast.swift in Sources */,
+				A4181E3B078C67D8BEB0CE06 /* NuiTypography.swift in Sources */,
+				854E1FBB2505338642CCFC86 /* NuiVoiceActivityAttributes.swift in Sources */,
+				1C8B62ED4E8C0E797CCACF97 /* NuiVoiceActivityCommands.swift in Sources */,
+				4702E610DA875D3B5EA2ED90 /* NuiVoiceLaunchInbox.swift in Sources */,
+				A13E73D1680BD472BC974B7C /* NuiVoiceLiveActivity.swift in Sources */,
+				B2DEBFBBF479FF3B3E2BAAAD /* OnboardingView.swift in Sources */,
+				D0C664C2CD7D1E2E266D32E8 /* PhoneDrawer.swift in Sources */,
+				3A1C6608FA8EEEEE3A50E459 /* QuickChatPanel.swift in Sources */,
+				421C365CB76E2C82FBFC95B4 /* QuickChatView.swift in Sources */,
+				930727B2A5CBB4A5408CA6DF /* ReadAloudBanner.swift in Sources */,
+				91A5D17A7FE309FD72B533FF /* RealtimeAudioEngine.swift in Sources */,
+				93F8C59230D8CE637CA345A5 /* RealtimeCallController.swift in Sources */,
+				9EB6CF27AD4B1C041B03477A /* RealtimeCallDockView.swift in Sources */,
+				470D91EE6FFBFDFCB10EC6A5 /* RootView.swift in Sources */,
+				FAA31A8DEE95FDA66C35E4F9 /* SelectableUserMessageText.swift in Sources */,
+				9C23FF838DF58964ABA7BF14 /* ServerRecordingCapture.swift in Sources */,
+				1012D3D9FE778E4583D3DF81 /* SettingsView.swift in Sources */,
+				52BEE222615688717B1A8EBC /* SignInView.swift in Sources */,
+				B6B78C7D5C511D788A3BEB2E /* SpeechServices.swift in Sources */,
+				2DBBB32F5DCCC0A56FEAB8DB /* VoiceDockView.swift in Sources */,
+				E6C5A4B256947A09932C39CD /* WorkspaceView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7EE3403C11BE9853400F78B8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4BE35BD24807D48B598B8BEC /* NuiFirstRunUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B412250811B9887D223FC2D5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F897993A2416FC425E9A2AB8 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D30036B70ED95A129CA9F5F8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1D14DCF1656FFCEC616E5BBE /* NuiLiveActivityWidget.swift in Sources */,
+				F9E04F9DF782501B9D24837F /* NuiVoiceActivityAttributes.swift in Sources */,
+				2F3F359619076EE6234DD00A /* NuiVoiceActivityCommands.swift in Sources */,
+				9148E9856959146169B09734 /* NuiWidgets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1FBD98FC75CE36E590B241EA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 76BECCE48C628D66905C6603 /* NuiShareExtension */;
+			targetProxy = 279BD5326301D2B4B086929D /* PBXContainerItemProxy */;
+		};
+		A8269F0803706B490EAE7F66 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 602AED4091B47D60A77D4910 /* Nui-iOS */;
+			targetProxy = 024A60974063D40DDC903FD7 /* PBXContainerItemProxy */;
+		};
+		AF8932BC7BD56AC41A558D3D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7BD555B1B29C14E41E89BB79 /* NuiWidgets */;
+			targetProxy = F0E3F65FDD6EE4B127BE1518 /* PBXContainerItemProxy */;
+		};
+		CDB0451DBE05A5FEE7535257 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4C50CFC21822C9CAC5F17C19 /* Nui-macOS */;
+			targetProxy = A7038E0150F311BED6402D7F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2A44BE1C7C6A3CA90ED70BD3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI.ShareExtension;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		2A6FC84D3F57CF0AF260B76E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 26;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		437ADC5DDEA0314DF707439B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/NuiMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Nui;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Morph Dev";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Nui uses the microphone for voice input and realtime calls.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Nui transcribes your speech so you can send it as a message.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI;
+				PRODUCT_NAME = Nui;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		6CDBC02AD6B01B20A7CDA045 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_ENTITLEMENTS = App/Nui.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "App/Info-iOS.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI;
+				PRODUCT_NAME = Nui;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		776FE1B0740579ABD8AB14CF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI.UITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "Nui-iOS";
+			};
+			name = Release;
+		};
+		8F7CD08C605C6F6E7A39EC6B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI.MacUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = "Nui-macOS";
+			};
+			name = Release;
+		};
+		983F9A41D1909841F3F9F9E7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 26;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		B43CF7098C369E92E4780326 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Widgets/NuiWidgets.entitlements;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI.Widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BA56B49455C79A34042C3084 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI.UITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "Nui-iOS";
+			};
+			name = Debug;
+		};
+		BD1A7EDFFD252CA0238C5613 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI.ShareExtension;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D55C8AE302F886085FDEF459 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Widgets/NuiWidgets.entitlements;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI.Widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EE53BCFA0E2D96134CE750B6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_ENTITLEMENTS = App/Nui.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "App/Info-iOS.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI;
+				PRODUCT_NAME = Nui;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F900F16311126C096D80822E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI.MacUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = "Nui-macOS";
+			};
+			name = Debug;
+		};
+		FE0D41932440E8BA948E5FC2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/NuiMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Nui;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Morph Dev";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Nui uses the microphone for voice input and realtime calls.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Nui transcribes your speech so you can send it as a message.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.morphdev.OpenNativeUI;
+				PRODUCT_NAME = Nui;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4B64CE9EEA8056FE33E8A36D /* Build configuration list for PBXNativeTarget "Nui-macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				437ADC5DDEA0314DF707439B /* Debug */,
+				FE0D41932440E8BA948E5FC2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4D8A11699185D097C47BA3C4 /* Build configuration list for PBXNativeTarget "NuiWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D55C8AE302F886085FDEF459 /* Debug */,
+				B43CF7098C369E92E4780326 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5167F0B6626F126FD3DABC75 /* Build configuration list for PBXNativeTarget "NuiMacUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F900F16311126C096D80822E /* Debug */,
+				8F7CD08C605C6F6E7A39EC6B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7EBF1B060D52D92B2CD8F48C /* Build configuration list for PBXNativeTarget "NuiShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2A44BE1C7C6A3CA90ED70BD3 /* Debug */,
+				BD1A7EDFFD252CA0238C5613 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CD8CFD970A75BAF74BB32BC2 /* Build configuration list for PBXNativeTarget "Nui-iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6CDBC02AD6B01B20A7CDA045 /* Debug */,
+				EE53BCFA0E2D96134CE750B6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E2E05603BFC61EAD1E4CCABD /* Build configuration list for PBXNativeTarget "NuiUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BA56B49455C79A34042C3084 /* Debug */,
+				776FE1B0740579ABD8AB14CF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E8625B6FE1A428BCCE9B0630 /* Build configuration list for PBXProject "Nui" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2A6FC84D3F57CF0AF260B76E /* Debug */,
+				983F9A41D1909841F3F9F9E7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		7E1DDC7615E107307F7F81AD /* XCLocalSwiftPackageReference "Packages/NuiCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/NuiCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		39886307C89D6F3D3851F664 /* NuiCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NuiCore;
+		};
+		5120A8D408F5368E5F8DA2D1 /* NuiCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NuiCore;
+		};
+		DDF73EBD13144A7872AD7DD6 /* NuiCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NuiCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = EDF734C6DBECF0C2F636E50E /* Project object */;
+}

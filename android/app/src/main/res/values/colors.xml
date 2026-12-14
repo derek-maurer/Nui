@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nui_background">#F5F4EF</color>
+    <color name="nui_background_dark">#1A1918</color>
+    <color name="nui_accent">#43CDBC</color>
+</resources>
