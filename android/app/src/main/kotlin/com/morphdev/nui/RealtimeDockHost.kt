@@ -83,6 +83,7 @@ fun RealtimeDockHost(
             decisions = session.decisions,
             modelId = session.modelId,
             scope = scope,
+            cuePlayer = model.voiceCuePlayer,
         )
     }
     DisposableEffect(controller) {

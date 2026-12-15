@@ -28,13 +28,6 @@ private final class SpeechRequestBox: @unchecked Sendable {
 }
 
 @MainActor
-enum NuiVoiceAudioSession {
-    /// True while a hands-free Standard voice loop owns a play-and-record
-    /// session. Read-aloud must not switch it to playback or deactivate it.
-    static var isActive = false
-}
-
-@MainActor
 @Observable
 final class SpeechTranscriber {
     private(set) var isRecording = false
@@ -45,6 +38,9 @@ final class SpeechTranscriber {
     private var task: SFSpeechRecognitionTask?
     private var tapInstalled = false
     private var sessionActive = false
+    private var sessionLease: VoiceAudioSession.Lease?
+    private var lifecycle = 0
+    private var endSessionTask: Task<Void, Never>?
     private var requestBox: SpeechRequestBox?
 
     var onText: ((String) -> Void)?
@@ -82,9 +78,19 @@ final class SpeechTranscriber {
         }
 
         stop()
+        let startingSession = !sessionActive
+        let token = lifecycle
         do {
-            if !sessionActive {
-                try startSession()
+            if startingSession {
+                try activateSession()
+                try startAudioEngine()
+            }
+            guard token == lifecycle, sessionActive else { return }
+            if startingSession {
+                // The route is active once the engine is running; the request
+                // is attached after the cue so recognition never sees it.
+                await VoiceCuePlayer.play(.started)
+                guard token == lifecycle, sessionActive else { return }
             }
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
@@ -134,27 +140,28 @@ final class SpeechTranscriber {
             #if DEBUG
             print("[NuiVoice] transcriber start failed: \(error.localizedDescription)")
             #endif
-            endSession()
+            abortSession()
             status = "Dictation could not start."
             onFailure?()
         }
+    }
+
+    /// Acquires the conversation's session before the microphone engine starts,
+    /// so the start cue plays before the mic can pick it up or recognition can
+    /// see it.
+    private func activateSession() throws {
+        endSessionTask?.cancel()
+        endSessionTask = nil
+        let lease = try VoiceAudioSession.acquire(.standardVoice)
+        sessionLease = lease
+        sessionActive = true
     }
 
     /// Keeps one play-and-record session and one input tap alive for the whole
     /// hands-free loop. While a request exists its buffers go to the recognizer;
     /// between requests the engine keeps running (and the app alive in the
     /// background) without delivering audio anywhere.
-    private func startSession() throws {
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(
-            .playAndRecord,
-            mode: .default,
-            options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
-        )
-        try session.setActive(true)
-        #endif
-
+    private func startAudioEngine() throws {
         let box = SpeechRequestBox()
         requestBox = box
         let input = audioEngine.inputNode
@@ -175,8 +182,6 @@ final class SpeechTranscriber {
         tapInstalled = true
         audioEngine.prepare()
         try audioEngine.start()
-        sessionActive = true
-        NuiVoiceAudioSession.isActive = true
         #if DEBUG
         print("[NuiVoice] transcriber session started")
         #endif
@@ -199,24 +204,49 @@ final class SpeechTranscriber {
     }
 
     /// Releases the microphone session at the end of the whole voice session.
+    /// The microphone engine stops immediately; the end cue then plays through
+    /// the still-active session before the lease is released.
     func endSession() {
-        let owned = sessionActive || tapInstalled
+        let owned = sessionActive || tapInstalled || sessionLease != nil
         stop(finalize: false)
         guard owned else { return }
+        lifecycle += 1
+        stopMicrophone()
+        sessionActive = false
+        guard let lease = sessionLease else { return }
+        sessionLease = nil
+        endSessionTask?.cancel()
+        let reservation = VoiceCuePlayer.reserve()
+        endSessionTask = Task { @MainActor in
+            if !Task.isCancelled {
+                await VoiceCuePlayer.play(.ended, reservation: reservation)
+            }
+            VoiceAudioSession.release(lease)
+        }
+    }
+
+    private func abortSession() {
+        let owned = sessionActive || tapInstalled || sessionLease != nil
+        stop(finalize: false)
+        guard owned else { return }
+        lifecycle += 1
+        stopMicrophone()
+        sessionActive = false
+        if let lease = sessionLease {
+            sessionLease = nil
+            VoiceAudioSession.release(lease)
+        }
+        endSessionTask?.cancel()
+        endSessionTask = nil
+    }
+
+    private func stopMicrophone() {
         if tapInstalled {
             audioEngine.stop()
             audioEngine.inputNode.removeTap(onBus: 0)
             tapInstalled = false
         }
         requestBox = nil
-        sessionActive = false
-        NuiVoiceAudioSession.isActive = false
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(
-            false,
-            options: .notifyOthersOnDeactivation
-        )
-        #endif
     }
 
     private func requestPermissions() async -> Bool {
@@ -530,7 +560,7 @@ final class ReadAloudSpeaker {
         // The hands-free loop owns a play-and-record session for its whole
         // lifetime. Switching it to playback would stop the microphone engine
         // and let the app be suspended between turns.
-        if NuiVoiceAudioSession.isActive { return }
+        if VoiceAudioSession.isActive { return }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(
             .playback,

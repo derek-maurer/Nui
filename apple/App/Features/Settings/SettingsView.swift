@@ -24,6 +24,8 @@ struct SettingsView: View {
     @AppStorage(StandardVoicePreferences.StorageKey.serverTTS, store: NuiPreferences.defaults) private var serverTTS = false
     @AppStorage(NuiChatTextScale.storageKey, store: NuiPreferences.defaults) private var chatTextScale = NuiChatTextScale.defaultValue
     @AppStorage("nui.chimeOnComplete", store: NuiPreferences.defaults) private var chimeOnComplete = true
+    @AppStorage("nui.voiceModeChime", store: NuiPreferences.defaults) private var voiceModeChime = true
+    @AppStorage("nui.voiceChimeStyle", store: NuiPreferences.defaults) private var voiceChimeStyle = VoiceChimeStyle.glass.rawValue
     @AppStorage("nui.hapticOnComplete", store: NuiPreferences.defaults) private var hapticOnComplete = false
     @AppStorage("nui.toolApprovalMode", store: NuiPreferences.defaults) private var toolApprovalMode = "full"
     @AppStorage("nui.deviceVoiceRate", store: NuiPreferences.defaults) private var deviceVoiceRate = 0.5
@@ -298,6 +300,41 @@ struct SettingsView: View {
                             Toggle("Chime on response", isOn: $chimeOnComplete)
                                 .accessibilityIdentifier("settings.chime")
                         }
+                        NuiSettingsDivider()
+                        NuiSettingsRow {
+                            Toggle("Voice mode chimes", isOn: $voiceModeChime)
+                                .accessibilityIdentifier("settings.voiceModeChime")
+                        }
+                        NuiSettingsDivider()
+                        NuiSettingsRow {
+                            HStack(spacing: 10) {
+                                Text("Voice chime sound")
+                                Spacer(minLength: 8)
+                                Picker("Voice chime sound", selection: $voiceChimeStyle) {
+                                    ForEach(VoiceChimeStyle.allCases) { style in
+                                        Text(style.label).tag(style.rawValue)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .accessibilityIdentifier("settings.voiceChimeStyle")
+                                Button {
+                                    let style = VoiceChimeStyle(rawValue: voiceChimeStyle) ?? .glass
+                                    Task { @MainActor in
+                                        await VoiceCuePlayer.preview(style: style)
+                                    }
+                                } label: {
+                                    Image(systemName: "play.circle.fill")
+                                        .font(.system(size: 22))
+                                        .foregroundStyle(NuiColors.accent)
+                                }
+                                .buttonStyle(.plain)
+                                .frame(minWidth: 32, minHeight: 32)
+                                .contentShape(Rectangle())
+                                .accessibilityLabel("Preview voice chime")
+                                .accessibilityIdentifier("settings.voiceChimePreview")
+                            }
+                        }
                         #if os(iOS)
                         NuiSettingsDivider()
                         NuiSettingsRow {
@@ -442,12 +479,21 @@ struct SettingsView: View {
                     openURL(url)
                 }
             }
+            .onDisappear {
+                VoiceCuePlayer.cancelPreview()
+            }
             .navigationTitle("Settings")
             .tint(NuiColors.accent)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                #if os(iOS)
+                ToolbarItem(placement: .topBarTrailing) {
+                    closeButton
                 }
+                #else
+                ToolbarItem(placement: .primaryAction) {
+                    closeButton
+                }
+                #endif
             }
             #if os(macOS)
             .frame(minWidth: 440, minHeight: 420)
@@ -518,6 +564,16 @@ struct SettingsView: View {
                 Text("The server profile and its saved credentials will be removed from this device.")
             }
         }
+    }
+
+    private var closeButton: some View {
+        Button {
+            dismiss()
+        } label: {
+            Image(systemName: "xmark")
+        }
+        .accessibilityLabel("Close settings")
+        .accessibilityIdentifier("settings.close")
     }
 
     private var showsServerCard: Bool {

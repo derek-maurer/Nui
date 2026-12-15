@@ -22,11 +22,9 @@ final class RecorderServerAudioCapture: ServerAudioCapturePort {
             AVLinearPCMIsFloatKey: false,
             AVLinearPCMIsBigEndianKey: false,
         ]
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
-        try session.setActive(true)
-        #endif
+        // The conversation's VoiceAudioSession lease keeps a play-and-record
+        // session active for the whole hands-free loop. This recorder must not
+        // change the category or deactivate it between utterances.
         let recorder = try AVAudioRecorder(url: url, settings: settings)
         recorder.isMeteringEnabled = true
         guard recorder.record() else {
@@ -49,7 +47,6 @@ final class RecorderServerAudioCapture: ServerAudioCapturePort {
         meterTimer = nil
         recorder?.stop()
         recorder = nil
-        deactivateSession()
         guard let url = fileURL else { return nil }
         defer {
             try? FileManager.default.removeItem(at: url)
@@ -63,7 +60,6 @@ final class RecorderServerAudioCapture: ServerAudioCapturePort {
         meterTimer = nil
         recorder?.stop()
         recorder = nil
-        deactivateSession()
         if let url = fileURL {
             try? FileManager.default.removeItem(at: url)
         }
@@ -76,19 +72,12 @@ final class RecorderServerAudioCapture: ServerAudioCapturePort {
         onLevel?(Double(recorder.averagePower(forChannel: 0)))
     }
 
-    private func deactivateSession() {
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(
-            false,
-            options: .notifyOthersOnDeactivation
-        )
-        #endif
-    }
 }
 
 /// Keeps a play-and-record engine running between Server STT utterances, so a
 /// backgrounded Standard voice turn can think, speak, and re-arm after the
-/// recorder closes its file.
+/// recorder closes its file. The conversation's session lease is owned by
+/// `ServerSTTVoiceInput`; this keeper only holds the microphone engine alive.
 @MainActor
 final class ServerVoiceSessionKeeper {
     private let engine = AVAudioEngine()
@@ -98,15 +87,6 @@ final class ServerVoiceSessionKeeper {
     func start() {
         guard !active else { return }
         do {
-            #if os(iOS)
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(
-                .playAndRecord,
-                mode: .default,
-                options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
-            )
-            try session.setActive(true)
-            #endif
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             input.removeTap(onBus: 0)
@@ -115,7 +95,6 @@ final class ServerVoiceSessionKeeper {
             engine.prepare()
             try engine.start()
             active = true
-            NuiVoiceAudioSession.isActive = true
         } catch {
             stop()
         }
@@ -130,13 +109,6 @@ final class ServerVoiceSessionKeeper {
             tapInstalled = false
         }
         active = false
-        NuiVoiceAudioSession.isActive = false
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(
-            false,
-            options: .notifyOthersOnDeactivation
-        )
-        #endif
     }
 }
 
@@ -147,6 +119,8 @@ final class ServerSTTVoiceInput: StandardVoiceInputPort {
     private let preferences: StandardVoicePreferences
     private let keeper = ServerVoiceSessionKeeper()
     private var controller: ServerRecordingController?
+    private var sessionLease: VoiceAudioSession.Lease?
+    private var endSessionTask: Task<Void, Never>?
 
     var onFinal: ((String) -> Void)?
     var onFailure: (() -> Void)?
@@ -166,6 +140,28 @@ final class ServerSTTVoiceInput: StandardVoiceInputPort {
         keeper.stop()
         self.onLevel = onLevel
         guard await Self.requestMicrophone() else {
+            onFailure?()
+            return false
+        }
+        let startingConversation = sessionLease == nil
+        if startingConversation {
+            endSessionTask?.cancel()
+            endSessionTask = nil
+            do {
+                let lease = try VoiceAudioSession.acquire(.standardVoice)
+                sessionLease = lease
+                await VoiceCuePlayer.play(.started)
+                guard sessionLease?.id == lease.id else { return false }
+            } catch {
+                onFailure?()
+                return false
+            }
+        }
+        do {
+            // A per-turn recording no longer configures the session itself, so
+            // reassert activation after interruptions between utterances.
+            try VoiceAudioSession.ensureActive()
+        } catch {
             onFailure?()
             return false
         }
@@ -198,6 +194,9 @@ final class ServerSTTVoiceInput: StandardVoiceInputPort {
         do {
             try controller.start()
         } catch {
+            if startingConversation {
+                releaseSession(playCue: false)
+            }
             onFailure?()
             return false
         }
@@ -219,7 +218,28 @@ final class ServerSTTVoiceInput: StandardVoiceInputPort {
     }
 
     func endSession() {
+        controller?.cancel()
+        controller = nil
         keeper.stop()
+        releaseSession(playCue: true)
+    }
+
+    private func releaseSession(playCue: Bool) {
+        guard let lease = sessionLease else { return }
+        sessionLease = nil
+        endSessionTask?.cancel()
+        if playCue {
+            let reservation = VoiceCuePlayer.reserve()
+            endSessionTask = Task { @MainActor in
+                if !Task.isCancelled {
+                    await VoiceCuePlayer.play(.ended, reservation: reservation)
+                }
+                VoiceAudioSession.release(lease)
+            }
+        } else {
+            VoiceAudioSession.release(lease)
+            endSessionTask = nil
+        }
     }
 
     private static func requestMicrophone() async -> Bool {

@@ -12,6 +12,23 @@ private final class RealtimeDebugCounter: @unchecked Sendable {
 }
 #endif
 
+private final class RealtimeInputGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var suppressed = false
+
+    func set(_ value: Bool) {
+        lock.lock()
+        suppressed = value
+        lock.unlock()
+    }
+
+    func isSuppressed() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return suppressed
+    }
+}
+
 @MainActor
 final class RealtimeAudioEngine {
     private let engine = AVAudioEngine()
@@ -25,6 +42,8 @@ final class RealtimeAudioEngine {
     private var running = false
     private var tapInstalled = false
     private var pendingPlayerBuffers = 0
+    private let inputGate = RealtimeInputGate()
+    private var sessionLease: VoiceAudioSession.Lease?
     private(set) var renderedSamples: Int64 = 0
     private(set) var isPlayingAudio = false
 
@@ -44,15 +63,7 @@ final class RealtimeAudioEngine {
             return false
         }
         do {
-            #if os(iOS)
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(
-                .playAndRecord,
-                mode: .voiceChat,
-                options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
-            )
-            try session.setActive(true)
-            #endif
+            sessionLease = try VoiceAudioSession.acquire(.realtime)
 
             engine.attach(player)
             engine.connect(player, to: engine.mainMixerNode, format: outputFormat)
@@ -84,11 +95,13 @@ final class RealtimeAudioEngine {
             #if DEBUG
             nonisolated(unsafe) let debugCounter = RealtimeDebugCounter()
             #endif
+            let gate = inputGate
             input.installTap(
                 onBus: 0,
                 bufferSize: 1_024,
                 format: inputFormat
             ) { @Sendable buffer, _ in
+                guard !gate.isSuppressed() else { return }
                 #if DEBUG
                 debugCounter.value += 1
                 let tapCount = debugCounter.value
@@ -185,7 +198,39 @@ final class RealtimeAudioEngine {
         }
     }
 
+    func setInputSuppressed(_ suppressed: Bool) {
+        inputGate.set(suppressed)
+    }
+
+    /// Ends an active call: the microphone and engine stop immediately, then
+    /// the end cue plays through the still-active session before it is released.
+    func finish(playEndCue: Bool) {
+        let lease = sessionLease
+        sessionLease = nil
+        stopEngine()
+        inputGate.set(false)
+        guard let lease else { return }
+        guard playEndCue else {
+            VoiceAudioSession.release(lease)
+            return
+        }
+        let reservation = VoiceCuePlayer.reserve()
+        Task { @MainActor in
+            await VoiceCuePlayer.play(.ended, reservation: reservation)
+            VoiceAudioSession.release(lease)
+        }
+    }
+
     func stop() {
+        stopEngine()
+        inputGate.set(false)
+        if let lease = sessionLease {
+            sessionLease = nil
+            VoiceAudioSession.release(lease)
+        }
+    }
+
+    private func stopEngine() {
         #if DEBUG
         if running || tapInstalled {
             print("[NuiVoice] realtime engine stop")
@@ -201,12 +246,6 @@ final class RealtimeAudioEngine {
         pendingPlayerBuffers = 0
         isPlayingAudio = false
         renderedSamples = 0
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(
-            false,
-            options: .notifyOthersOnDeactivation
-        )
-        #endif
     }
 
     private func requestPermission() async -> Bool {

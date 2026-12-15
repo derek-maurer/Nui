@@ -40,6 +40,7 @@ final class RealtimeCallController {
     private var reconnectTask: Task<Void, Never>?
     private var generation = 0
     private var stopping = false
+    private var startCuePlayed = false
     private var lastPublishedPhase: NuiVoicePhase?
     private var lastPublishedMuted: Bool?
     private var transcriptByItem: [String: String] = [:]
@@ -90,6 +91,7 @@ final class RealtimeCallController {
         lastPublishedMuted = false
         defer { isStarting = false }
         configureAudioCallbacks()
+        audio.setInputSuppressed(true)
         guard await audio.start() else {
             status = "Call could not start"
             NuiVoiceLiveActivity.shared.end()
@@ -111,6 +113,14 @@ final class RealtimeCallController {
                 audio.stop()
                 return
             }
+            await VoiceCuePlayer.play(.started)
+            guard generation == gen, !stopping else {
+                client.close()
+                audio.stop()
+                return
+            }
+            startCuePlayed = true
+            audio.setInputSuppressed(false)
             isActive = true
             status = "Live\(ready.model.map { " · \($0)" } ?? "")"
             publishVoiceActivity(phase: .live)
@@ -309,7 +319,8 @@ final class RealtimeCallController {
             self.error = "Call disconnected"
             self.status = "Call disconnected"
             self.isActive = false
-            self.audio.stop()
+            self.startCuePlayed = false
+            self.audio.finish(playEndCue: true)
             NuiVoiceLiveActivity.shared.end()
         }
     }
@@ -345,11 +356,20 @@ final class RealtimeCallController {
     }
 
     func retry() {
-        stop()
+        stop(playEndCue: false)
         Task { await start() }
     }
 
     func stop() {
+        stop(playEndCue: true)
+    }
+
+    private func stop(playEndCue: Bool) {
+        let wasActive = isActive || startCuePlayed
+        let wasStarting = isStarting
+        if wasActive || wasStarting {
+            VoiceCuePlayer.cancel()
+        }
         stopping = true
         generation += 1
         reconnectTask?.cancel()
@@ -358,10 +378,11 @@ final class RealtimeCallController {
         speakingResetTask = nil
         eventTask?.cancel()
         eventTask = nil
-        audio.stop()
+        audio.finish(playEndCue: playEndCue && wasActive)
         client?.close()
         client = nil
         isActive = false
+        startCuePlayed = false
         working = false
         speaking = false
         approval = false

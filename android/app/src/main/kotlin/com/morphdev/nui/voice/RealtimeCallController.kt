@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.morphdev.nui.core.backends.openwebui.ChatMessage
+import com.morphdev.nui.VoiceCuePlayer
 import com.morphdev.nui.core.realtime.RealtimeChannel
 import com.morphdev.nui.core.realtime.RealtimeEvent
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,7 @@ class RealtimeCallController(
     private val decisions: RealtimeDecisionHost? = null,
     private val modelId: String? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    private val cuePlayer: VoiceCuePlayer? = null,
 ) {
     var isStarting by mutableStateOf(false)
         private set
@@ -60,6 +62,8 @@ class RealtimeCallController(
     private val speechByItem = mutableMapOf<String, String>()
     private var callId: String? = null
     private var capturing = false
+    private var gateUntilNanos = 0L
+    private var cueActive = false
 
     fun start() {
         if (isStarting || isActive) return
@@ -76,14 +80,24 @@ class RealtimeCallController(
             try {
                 val ready = channel.connect()
                 channel.sendContext(messages)
+                val cue = cuePlayer
+                if (cue != null) gateUntilNanos = Long.MAX_VALUE
                 val started = capture.start { pcm -> handleCaptured(pcm) }
                 if (!started) {
+                    gateUntilNanos = 0L
                     error = "Microphone permission is required."
                     status = "Call could not start"
                     channel.close()
                     return@launch
                 }
                 capturing = true
+                if (cue != null) {
+                    // Keep the start cue out of the uplink; the mic is live but
+                    // its first buffers are dropped until the cue has played.
+                    gateUntilNanos = System.nanoTime() + cue.startCueMillis * 1_000_000L
+                    cueActive = true
+                    cue.playConversationStart()
+                }
                 isActive = true
                 status = "Live${ready.model?.let { " · $it" } ?: ""}"
                 publishState()
@@ -103,7 +117,7 @@ class RealtimeCallController(
     }
 
     private fun handleCaptured(pcm: ByteArray) {
-        if (muted) {
+        if (muted || System.nanoTime() < gateUntilNanos) {
             inputLevel = 0f
             return
         }
@@ -164,6 +178,11 @@ class RealtimeCallController(
         if (capturing) {
             capture.stop()
             capturing = false
+        }
+        gateUntilNanos = 0L
+        if (cueActive) {
+            cueActive = false
+            cuePlayer?.playConversationEnd()
         }
         playback.stop()
         channel.close()

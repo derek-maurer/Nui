@@ -254,6 +254,12 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         private set
     var chimeOnComplete by mutableStateOf(preferences.getBoolean("nui.chimeOnComplete", true))
         private set
+    var voiceModeChime by mutableStateOf(preferences.getBoolean("nui.voiceModeChime", true))
+        private set
+    var voiceChimeStyle by mutableStateOf(
+        VoiceChimeStyle.from(preferences.getString("nui.voiceChimeStyle", null)),
+    )
+        private set
     var hapticOnComplete by mutableStateOf(preferences.getBoolean("nui.hapticOnComplete", false))
         private set
     var toolApprovalMode by mutableStateOf(preferences.getString("nui.toolApprovalMode", "full") ?: "full")
@@ -362,6 +368,10 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
     }
     private val chimePlayer = ChimePlayer(container.appContext)
+    val voiceCuePlayer: VoiceCuePlayer get() = chimePlayer
+    private var handsFreeCueActive = false
+    private var handsFreeStartJob: Job? = null
+    private var suppressHandsFreeEndCue = false
     private val gatewayMetadataStore = GatewayMetadataStore(container.appContext)
     private val resumedTurnIds = mutableSetOf<String>()
     var conversations by mutableStateOf<List<ConversationSummary>>(emptyList())
@@ -2644,6 +2654,10 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     fun setVoiceAdapter(adapter: StandardVoiceAdapter) {
         voicePreferences = voicePreferences.copy(adapter = adapter).normalized()
         voiceStore.save(voicePreferences)
+        handsFreeStartJob?.cancel()
+        handsFreeStartJob = null
+        handsFreeCueActive = false
+        suppressHandsFreeEndCue = false
         handsFree?.destroy()
         handsFree = null
     }
@@ -2668,9 +2682,8 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         }
 
     fun toggleHandsFree() {
-        if (handsFree?.isActive == true) {
-            handsFree?.stop()
-            endVoiceSessionIfIdle()
+        if (handsFree?.isActive == true || handsFreeStartJob != null) {
+            stopHandsFree()
             return
         }
         if (pendingAskUser != null || pendingApproval != null) return
@@ -2683,10 +2696,26 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             )
             if (status == StandardVoiceStatus.Off || status is StandardVoiceStatus.Failed) {
                 endVoiceSessionIfIdle()
+                if (handsFreeCueActive) {
+                    handsFreeCueActive = false
+                    if (!suppressHandsFreeEndCue) {
+                        chimePlayer.playConversationEnd()
+                    }
+                }
             }
         }
         beginVoiceSession("standard")
-        controller.start()
+        handsFreeCueActive = true
+        chimePlayer.playConversationStart()
+        val cueDelay = chimePlayer.startCueMillis
+        handsFreeStartJob?.cancel()
+        handsFreeStartJob = viewModelScope.launch {
+            // Open the microphone only after the start cue, so recognition
+            // never captures the cue and the cue marks when speech is accepted.
+            delay(cueDelay)
+            handsFreeStartJob = null
+            controller.start()
+        }
     }
 
     /** One entry point for the composer: Realtime when supported, Standard otherwise. */
@@ -2858,7 +2887,9 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun retryHandsFree() {
+        suppressHandsFreeEndCue = true
         stopHandsFree()
+        suppressHandsFreeEndCue = false
         toggleHandsFree()
     }
 
@@ -2914,6 +2945,8 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun stopHandsFree() {
+        handsFreeStartJob?.cancel()
+        handsFreeStartJob = null
         handsFree?.stop()
         endVoiceSessionIfIdle()
     }
@@ -4001,6 +4034,24 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     fun updateChimeOnComplete(value: Boolean) {
         chimeOnComplete = value
         preferences.edit().putBoolean("nui.chimeOnComplete", value).apply()
+    }
+
+    fun updateVoiceModeChime(value: Boolean) {
+        voiceModeChime = value
+        preferences.edit().putBoolean("nui.voiceModeChime", value).apply()
+    }
+
+    fun updateVoiceChimeStyle(style: VoiceChimeStyle) {
+        voiceChimeStyle = style
+        preferences.edit().putString("nui.voiceChimeStyle", style.rawValue).apply()
+    }
+
+    fun previewVoiceChime() {
+        chimePlayer.previewConversationCue(voiceChimeStyle)
+    }
+
+    fun cancelVoiceChimePreview() {
+        chimePlayer.cancelPreview()
     }
 
     fun updateHapticOnComplete(value: Boolean) {

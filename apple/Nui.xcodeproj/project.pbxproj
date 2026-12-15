@@ -30,6 +30,7 @@
 		24E7E480946C069E5F6EE8A8 /* NuiWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 569D0132A5F249E220AB886B /* NuiWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		28EE3DF0D1C4F609251DECD3 /* ChatErrorCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1FF104A45401C3F6E32F241 /* ChatErrorCard.swift */; };
 		29BCBE0E506558746CE207CA /* AttachmentProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81718C381D28ABD33C1535E6 /* AttachmentProcessor.swift */; };
+		2D02292012CE3AD138F9352E /* VoiceCuePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5018479BED760A1DBC4F8469 /* VoiceCuePlayer.swift */; };
 		2DBBB32F5DCCC0A56FEAB8DB /* VoiceDockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68A3193A148537B0C99B6627 /* VoiceDockView.swift */; };
 		2F3F359619076EE6234DD00A /* NuiVoiceActivityCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12CCF4AD1763F065DECF7C5 /* NuiVoiceActivityCommands.swift */; };
 		30E2E49DBADEDE728A49B7DD /* ChatEmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0CAF6F00CA77CCDFA55165 /* ChatEmptyState.swift */; };
@@ -84,6 +85,7 @@
 		7354845520AC9776ACB159EE /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2880BE92F0CC2A779B169762 /* SignInView.swift */; };
 		74F34431EF2F4FE97A785757 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 832439FE7357B39861248289 /* SettingsView.swift */; };
 		75DB1A0A810CDEF08AEB7BB5 /* ChimePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFDF288AD945075E8E7E9F2 /* ChimePlayer.swift */; };
+		76ACC4C1F7B4D788DD765DF4 /* VoiceCuePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5018479BED760A1DBC4F8469 /* VoiceCuePlayer.swift */; };
 		7E6D3E7F693AA31C0032F69B /* MacSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED1B39ED939C45D68A0BEE1 /* MacSnapshot.swift */; };
 		7E7F81A1BB57114EB2C69DD9 /* MacAutomationsWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8293E40B386D758DADBEB411 /* MacAutomationsWorkspace.swift */; };
 		7F7B6A4ED707A449006DC507 /* MacSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522816C759E52847B522E129 /* MacSidebar.swift */; };
@@ -257,6 +259,7 @@
 		4E2216E9BE42F0F32FA9B5AA /* Nui-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Nui-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4E69C2FF33248EF88BBC5297 /* ChatMediaPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMediaPreviews.swift; sourceTree = "<group>"; };
 		4EA26ABE8A1165E21F8E0974 /* AttachmentImageSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentImageSupport.swift; sourceTree = "<group>"; };
+		5018479BED760A1DBC4F8469 /* VoiceCuePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCuePlayer.swift; sourceTree = "<group>"; };
 		522816C759E52847B522E129 /* MacSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSidebar.swift; sourceTree = "<group>"; };
 		532A9E490D46860D0EAEC1C0 /* NuiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiApp.swift; sourceTree = "<group>"; };
 		5580FABB6E158079DC24EBF8 /* MessageInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageInfoView.swift; sourceTree = "<group>"; };
@@ -663,6 +666,7 @@
 			children = (
 				CFFDF288AD945075E8E7E9F2 /* ChimePlayer.swift */,
 				21E5EC997E4264E787337B66 /* NuiPreferences.swift */,
+				5018479BED760A1DBC4F8469 /* VoiceCuePlayer.swift */,
 				729ECA5C49925D4BC8FD7151 /* macOS */,
 			);
 			path = Platform;
@@ -956,6 +960,7 @@
 				74F34431EF2F4FE97A785757 /* SettingsView.swift in Sources */,
 				7354845520AC9776ACB159EE /* SignInView.swift in Sources */,
 				B30FBD4CC599A9AB6F2F5D82 /* SpeechServices.swift in Sources */,
+				76ACC4C1F7B4D788DD765DF4 /* VoiceCuePlayer.swift in Sources */,
 				414AC200E2FD563715ADB4CC /* VoiceDockView.swift in Sources */,
 				360242446848CA2B736B2035 /* WorkspaceView.swift in Sources */,
 			);
@@ -1035,6 +1040,7 @@
 				1012D3D9FE778E4583D3DF81 /* SettingsView.swift in Sources */,
 				52BEE222615688717B1A8EBC /* SignInView.swift in Sources */,
 				B6B78C7D5C511D788A3BEB2E /* SpeechServices.swift in Sources */,
+				2D02292012CE3AD138F9352E /* VoiceCuePlayer.swift in Sources */,
 				2DBBB32F5DCCC0A56FEAB8DB /* VoiceDockView.swift in Sources */,
 				E6C5A4B256947A09932C39CD /* WorkspaceView.swift in Sources */,
 			);

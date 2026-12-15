@@ -6,6 +6,7 @@ import com.morphdev.nui.core.realtime.RealtimeChannel
 import com.morphdev.nui.core.realtime.RealtimeEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.runBlocking
@@ -41,6 +42,34 @@ class RealtimeCallControllerTest {
         assertTrue(channel.closed)
         assertTrue(playback.stopped)
         assertFalse(capture.started)
+    }
+
+    @Test
+    fun conversationCuesGateStartInputAndMarkEnd() = runBlocking {
+        val channel = FakeChannel()
+        val capture = FakeCapture()
+        val cues = FakeCues(startCueMillis = 30)
+        val controller = RealtimeCallController(
+            channel = channel,
+            capture = capture,
+            playback = FakePlayback(),
+            messages = messages,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            cuePlayer = cues,
+        )
+
+        controller.start()
+        assertEquals(1, cues.starts)
+        capture.emit(ByteArray(10))
+        assertTrue(channel.appendedPcm.isEmpty())
+        delay(60)
+        capture.emit(ByteArray(10))
+        assertEquals(1, channel.appendedPcm.size)
+
+        controller.stop()
+        assertEquals(1, cues.ends)
+        controller.stop()
+        assertEquals(1, cues.ends)
     }
 
     @Test
@@ -253,6 +282,22 @@ class RealtimeCallControllerTest {
         }
 
         fun emit(pcm: ByteArray) = onPcm?.invoke(pcm)
+    }
+
+    private class FakeCues(
+        override val startCueMillis: Long,
+    ) : com.morphdev.nui.VoiceCuePlayer {
+        override val endCueMillis: Long = 0L
+        var starts = 0
+        var ends = 0
+
+        override fun playConversationStart() {
+            starts += 1
+        }
+
+        override fun playConversationEnd() {
+            ends += 1
+        }
     }
 
     private class FakePlayback : AudioPlayback {
