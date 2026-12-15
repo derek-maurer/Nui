@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,7 @@ fun ModelPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalNuiColors.current
+    LaunchedEffect(Unit) { model.refreshModelsQuietly() }
     var query by remember { mutableStateOf("") }
     val collapsed = remember { mutableStateMapOf<String, Boolean>() }
     val sections = remember(model.models, query, model.pinnedModelIds) {

@@ -120,6 +120,10 @@ final class AppModel {
     /// one request per interval keeps those triggers from stacking.
     @ObservationIgnored private var lastConversationRefresh = Date.distantPast
     private static let automaticConversationRefreshInterval: TimeInterval = 15
+    /// Opening the model picker asks for a quiet refresh; the throttle keeps
+    /// rapid reopenings from stacking requests.
+    @ObservationIgnored private var lastModelRefresh = Date.distantPast
+    private static let automaticModelRefreshInterval: TimeInterval = 15
     private(set) var isLoadingChat = false
     private(set) var isSigningIn = false
     private(set) var isStreaming = false
@@ -2098,7 +2102,8 @@ final class AppModel {
         }
     }
 
-    func loadModels() async {
+    func loadModels(quietly: Bool = false) async {
+        lastModelRefresh = Date()
         if profile?.kind == .hermesDesktop {
             await applyStoredGatewayOAuthIfAvailable()
         }
@@ -2110,7 +2115,9 @@ final class AppModel {
                 if models.isEmpty {
                     models = cachedModels()
                 }
-                report(error, fallback: "Models could not be loaded.")
+                if !quietly {
+                    report(error, fallback: "Models could not be loaded.")
+                }
             }
             loadStoredQueue()
             loadStoredGatewayDecisions()
@@ -2125,11 +2132,23 @@ final class AppModel {
             if models.isEmpty {
                 models = cachedModels()
             }
-            report(error, fallback: "Models could not be loaded.")
+            if !quietly {
+                report(error, fallback: "Models could not be loaded.")
+            }
         }
         loadStoredQueue()
         loadStoredGatewayDecisions()
         await resumeActiveTurnIfNeeded()
+    }
+
+    /// The model picker calls this when it opens so models added to the
+    /// server after launch appear without restarting the app.
+    func refreshModelsIfNeeded() async {
+        guard isAuthenticated, client != nil || directClient != nil else { return }
+        guard Date().timeIntervalSince(lastModelRefresh)
+            >= Self.automaticModelRefreshInterval
+        else { return }
+        await loadModels(quietly: true)
     }
 
     func openConversation(id: String) async {

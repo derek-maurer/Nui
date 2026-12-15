@@ -397,6 +397,11 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     private var lastConversationRefreshAt = 0L
     private var isRefreshingConversationsQuietly = false
     private val automaticConversationRefreshMs = 15_000L
+    /** Opening the model picker asks for a quiet refresh; one request per
+     *  interval keeps rapid reopenings from stacking. */
+    private var lastModelRefreshAt = 0L
+    private var isRefreshingModelsQuietly = false
+    private val automaticModelRefreshMs = 15_000L
     var isLoadingMoreConversations by mutableStateOf(false)
         private set
     var showConversationList by mutableStateOf(false)
@@ -772,6 +777,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
 
     private suspend fun applyModels(loaded: List<ChatModel>) {
         models = loaded
+        lastModelRefreshAt = System.currentTimeMillis()
         scopeOrNull()?.let { modelCache.save(it, loaded) }
         val current = selectedModel?.id?.let { id -> loaded.firstOrNull { it.id == id } }
         val preferred = defaultModelId?.let { id -> loaded.firstOrNull { it.id == id } }
@@ -1523,6 +1529,32 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                 // Quiet: a later poll or an explicit refresh retries.
             } finally {
                 isRefreshingConversationsQuietly = false
+            }
+        }
+    }
+
+    /**
+     * Opening the model picker asks for this so models added to the server
+     * after launch appear without restarting the app. Quiet: failures keep
+     * the current list and a later open retries.
+     */
+    fun refreshModelsQuietly() {
+        val resolved = backend ?: return
+        if (isRefreshingModelsQuietly) return
+        val now = System.currentTimeMillis()
+        if (now - lastModelRefreshAt < automaticModelRefreshMs) return
+        lastModelRefreshAt = now
+        isRefreshingModelsQuietly = true
+        viewModelScope.launch {
+            try {
+                val loaded = resolved.listModels()
+                applyModels(loaded)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                // Quiet: keep the current list and retry on a later open.
+            } finally {
+                isRefreshingModelsQuietly = false
             }
         }
     }

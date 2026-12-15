@@ -82,6 +82,9 @@ struct ModelPickerView: View {
         #if os(iOS)
         .presentationDetents([.medium, .large])
         #endif
+        .task {
+            await model.refreshModelsIfNeeded()
+        }
     }
 
     // MARK: - Header

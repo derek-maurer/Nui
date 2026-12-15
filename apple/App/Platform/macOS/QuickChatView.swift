@@ -147,6 +147,7 @@ struct QuickChatView: View {
             }
         }
         .task {
+            await model.refreshModelsIfNeeded()
             if model.profile?.kind == .openWebUI, model.composerTools.isEmpty {
                 await model.loadComposerTools()
             }
