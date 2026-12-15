@@ -9,42 +9,46 @@ struct ChatEmptyState: View {
     var bottomInset: CGFloat = 0
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        // The inset lifts the greeting clear of the composer without becoming
+        // layout height. Padding the whole view instead would make its ideal
+        // height exceed the keyboard-reduced screen on small phones, and the
+        // navigation stack centres that overflow, dragging the floating header
+        // under the status bar.
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                VStack(spacing: 0) {
+                    Image("NuiGlyph")
+                        .resizable()
+                        .scaledToFit()
+                        #if os(iOS)
+                        .frame(width: 72, height: 60)
+                        .padding(.bottom, 22)
+                        #else
+                        .frame(height: 56)
+                        .padding(.bottom, 20)
+                        #endif
+                        .accessibilityHidden(true)
 
-            Image("NuiGlyph")
-                .resizable()
-                .scaledToFit()
-                #if os(iOS)
-                .frame(width: 72, height: 60)
-                .padding(.bottom, 22)
-                #else
-                .frame(height: 56)
-                .padding(.bottom, 20)
-                #endif
-                .accessibilityHidden(true)
-
-            VStack(spacing: 4) {
-                Text(greeting.heading)
-                    .font(.system(size: 22 * chatTextScale, weight: .bold))
-                    .tracking(-0.3)
-                    .foregroundStyle(NuiColors.text)
-                Text(greeting.sub)
-                    .font(.system(size: 14 * chatTextScale))
-                    .foregroundStyle(NuiColors.textMuted)
+                    VStack(spacing: 4) {
+                        Text(greeting.heading)
+                            .font(.system(size: 22 * chatTextScale, weight: .bold))
+                            .tracking(-0.3)
+                            .foregroundStyle(NuiColors.text)
+                        Text(greeting.sub)
+                            .font(.system(size: 14 * chatTextScale))
+                            .foregroundStyle(NuiColors.textMuted)
+                    }
+                    .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, NuiSpacing.lg)
+                .padding(.vertical, NuiSpacing.lg)
+                .offset(y: -bottomInset / 2)
             }
-            .multilineTextAlignment(.center)
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, NuiSpacing.lg)
-        .padding(.vertical, NuiSpacing.lg)
-        .padding(.bottom, bottomInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            NuiKeyboard.dismiss()
-        }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                NuiKeyboard.dismiss()
+            }
     }
 
     private var firstName: String {
