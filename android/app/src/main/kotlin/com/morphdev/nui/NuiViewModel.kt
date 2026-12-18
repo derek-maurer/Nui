@@ -263,10 +263,6 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         private set
     var voiceModeChime by mutableStateOf(preferences.getBoolean("nui.voiceModeChime", true))
         private set
-    var voiceChimeStyle by mutableStateOf(
-        VoiceChimeStyle.from(preferences.getString("nui.voiceChimeStyle", null)),
-    )
-        private set
     var hapticOnComplete by mutableStateOf(preferences.getBoolean("nui.hapticOnComplete", false))
         private set
     var toolApprovalMode by mutableStateOf(preferences.getString("nui.toolApprovalMode", "full") ?: "full")
@@ -4090,19 +4086,6 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     fun updateVoiceModeChime(value: Boolean) {
         voiceModeChime = value
         preferences.edit().putBoolean("nui.voiceModeChime", value).apply()
-    }
-
-    fun updateVoiceChimeStyle(style: VoiceChimeStyle) {
-        voiceChimeStyle = style
-        preferences.edit().putString("nui.voiceChimeStyle", style.rawValue).apply()
-    }
-
-    fun previewVoiceChime() {
-        chimePlayer.previewConversationCue(voiceChimeStyle)
-    }
-
-    fun cancelVoiceChimePreview() {
-        chimePlayer.cancelPreview()
     }
 
     fun updateHapticOnComplete(value: Boolean) {

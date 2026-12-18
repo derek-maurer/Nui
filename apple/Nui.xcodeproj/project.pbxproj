@@ -15,6 +15,7 @@
 		0A7B5E48CC4DEE941BF79B33 /* MessageInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5580FABB6E158079DC24EBF8 /* MessageInfoView.swift */; };
 		0C82C07E693CA5326158BC88 /* DotScopeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC54C308E10C5512E5BECA1 /* DotScopeView.swift */; };
 		0D29F0E427A60E305EDDAD85 /* AttachmentImageSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EA26ABE8A1165E21F8E0974 /* AttachmentImageSupport.swift */; };
+		0D695917D018E292C71FF501 /* voice_chime_start.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7A5449CBC0EE8892F7076B3B /* voice_chime_start.wav */; };
 		1012D3D9FE778E4583D3DF81 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 832439FE7357B39861248289 /* SettingsView.swift */; };
 		1164144824C48DFABDC37801 /* NuiMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382EBB3786E20449A3EC96E8 /* NuiMotion.swift */; };
 		11C1C6846D7F56C02058A9A8 /* AttachmentViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 683770028F38BCBDB6524050 /* AttachmentViewerView.swift */; };
@@ -40,6 +41,7 @@
 		360242446848CA2B736B2035 /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA4E0F6D943FD1CD7476A62 /* WorkspaceView.swift */; };
 		3669A17AD595E6A269E7B6BA /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C9351B8EE3F119DF4F5EE23 /* RootView.swift */; };
 		38A72F49F3146AFF756A38C6 /* ChimePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFDF288AD945075E8E7E9F2 /* ChimePlayer.swift */; };
+		39D9C2C10DCA462519FCA042 /* voice_chime_start.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7A5449CBC0EE8892F7076B3B /* voice_chime_start.wav */; };
 		39FCC1AE623601344BCA7C71 /* MarkdownMessageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF206B66497303590292776D /* MarkdownMessageView.swift */; };
 		3A1C6608FA8EEEEE3A50E459 /* QuickChatPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA70C0C08F2C60BCF615D3F /* QuickChatPanel.swift */; };
 		3BEDAC8963C55A54B622CDE8 /* QuickChatPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA70C0C08F2C60BCF615D3F /* QuickChatPanel.swift */; };
@@ -96,6 +98,7 @@
 		854E1FBB2505338642CCFC86 /* NuiVoiceActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2341EB2F18965F69573004C9 /* NuiVoiceActivityAttributes.swift */; };
 		86C05A0FF12EAAEA7AEC3054 /* NOTICE-voice-call.md in Resources */ = {isa = PBXBuildFile; fileRef = 8AAF908EAAF6F3F8815B9207 /* NOTICE-voice-call.md */; };
 		88486F7B2527DB37CCF82E28 /* HandsFreeVoiceAdapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CC7D83E1155125B5F8C744E /* HandsFreeVoiceAdapters.swift */; };
+		89F3CB3AC9D65E63DDDF0C93 /* voice_chime_end.wav in Resources */ = {isa = PBXBuildFile; fileRef = 692E11C09769AFD5234EA89D /* voice_chime_end.wav */; };
 		8BE20BB1DCA7D34FB6355C4B /* NuiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5120A8D408F5368E5F8DA2D1 /* NuiCore */; };
 		904A3702E17E88AE5A24A958 /* MessageSourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D19697B16ACC24933EEB9E /* MessageSourcesView.swift */; };
 		9079BD3100C97EFF828ED67F /* NuiToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F987613294C47AB9A159076 /* NuiToast.swift */; };
@@ -167,6 +170,7 @@
 		E9A50452B6CF058812F7C016 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 3737E8896B376085A12B4FE8 /* PrivacyInfo.xcprivacy */; };
 		EC1F6FB79F15AA093B609950 /* CitationTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32847A2512C94DE5C0C781B /* CitationTextView.swift */; };
 		EC80FCF2E47BACF9ECFB520D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F820E8827D139C511CAA3FED /* OnboardingView.swift */; };
+		EDAAE0143EDCACE84038BD42 /* voice_chime_end.wav in Resources */ = {isa = PBXBuildFile; fileRef = 692E11C09769AFD5234EA89D /* voice_chime_end.wav */; };
 		EDC527690700E4E4E63DF9F4 /* MarkdownMessageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF206B66497303590292776D /* MarkdownMessageView.swift */; };
 		F1B92C01FD5FC8AE9856A03B /* NuiComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6D9157CF0E610AA8C98BFB /* NuiComponents.swift */; };
 		F3773855B59A4DB9FEC18D16 /* DotScopeBeamField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C395780E813CBDE43747B14 /* DotScopeBeamField.swift */; };
@@ -273,12 +277,14 @@
 		683770028F38BCBDB6524050 /* AttachmentViewerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentViewerView.swift; sourceTree = "<group>"; };
 		68A3193A148537B0C99B6627 /* VoiceDockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceDockView.swift; sourceTree = "<group>"; };
 		68DA503FCD029DB858E9980E /* SpeechServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechServices.swift; sourceTree = "<group>"; };
+		692E11C09769AFD5234EA89D /* voice_chime_end.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = voice_chime_end.wav; sourceTree = "<group>"; };
 		6C0CAF6F00CA77CCDFA55165 /* ChatEmptyState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatEmptyState.swift; sourceTree = "<group>"; };
 		6C9351B8EE3F119DF4F5EE23 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		6CDF1D6DBE6781DB2D0A894D /* NuiFirstRunUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiFirstRunUITests.swift; sourceTree = "<group>"; };
 		6DA4E0F6D943FD1CD7476A62 /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
 		709606C149BA1D0D9EC897D7 /* ComposerPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerPickers.swift; sourceTree = "<group>"; };
 		7277BC5B3B0C6606FF981C63 /* MacSmokeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSmokeUITests.swift; sourceTree = "<group>"; };
+		7A5449CBC0EE8892F7076B3B /* voice_chime_start.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = voice_chime_start.wav; sourceTree = "<group>"; };
 		7A6D25CAE15AA44B50438153 /* GlobalHotkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotkey.swift; sourceTree = "<group>"; };
 		7CC54C308E10C5512E5BECA1 /* DotScopeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotScopeView.swift; sourceTree = "<group>"; };
 		7DB1B89294B9BE8BA04A5707 /* NuiWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NuiWidgets.entitlements; sourceTree = "<group>"; };
@@ -434,6 +440,8 @@
 			children = (
 				84111AC4C7EE81FA052E4E15 /* chime.caf */,
 				3737E8896B376085A12B4FE8 /* PrivacyInfo.xcprivacy */,
+				692E11C09769AFD5234EA89D /* voice_chime_end.wav */,
+				7A5449CBC0EE8892F7076B3B /* voice_chime_start.wav */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -862,6 +870,8 @@
 				7273B26ADEF5C75B4EEE9D13 /* NOTICE.md in Resources */,
 				E9A50452B6CF058812F7C016 /* PrivacyInfo.xcprivacy in Resources */,
 				6F1D511DD598932F96F49387 /* chime.caf in Resources */,
+				EDAAE0143EDCACE84038BD42 /* voice_chime_end.wav in Resources */,
+				0D695917D018E292C71FF501 /* voice_chime_start.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -874,6 +884,8 @@
 				907A7D96E83F40A49398BEA5 /* NOTICE.md in Resources */,
 				AB0DA01D6903EEF0F60829EE /* PrivacyInfo.xcprivacy in Resources */,
 				3204A08B4900E91EA7504020 /* chime.caf in Resources */,
+				89F3CB3AC9D65E63DDDF0C93 /* voice_chime_end.wav in Resources */,
+				39D9C2C10DCA462519FCA042 /* voice_chime_start.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

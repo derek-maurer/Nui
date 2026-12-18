@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,9 +81,6 @@ fun SettingsScreen(model: NuiViewModel) {
 
     LaunchedEffect(Unit) {
         model.loadServerVoices()
-    }
-    DisposableEffect(Unit) {
-        onDispose { model.cancelVoiceChimePreview() }
     }
 
     val legacyLauncher = rememberLauncherForActivityResult(
@@ -356,27 +351,6 @@ fun SettingsScreen(model: NuiViewModel) {
                     label = "Voice mode chimes",
                     checked = model.voiceModeChime,
                     onCheckedChange = model::updateVoiceModeChime,
-                )
-                SettingsDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Voice chime sound", fontSize = 14.sp, color = colors.text)
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = model::previewVoiceChime) {
-                        Icon(
-                            Icons.Rounded.PlayArrow,
-                            contentDescription = "Preview voice chime",
-                            tint = colors.accent,
-                        )
-                    }
-                }
-                VoiceChimeStylePicker(
-                    selected = model.voiceChimeStyle,
-                    onSelect = model::updateVoiceChimeStyle,
                 )
                 SettingsDivider()
                 SwitchRow(
@@ -810,42 +784,6 @@ private fun SettingsDivider() {
         color = LocalNuiColors.current.border,
         modifier = Modifier.padding(start = 14.dp, end = 14.dp),
     )
-}
-
-@Composable
-private fun VoiceChimeStylePicker(
-    selected: VoiceChimeStyle,
-    onSelect: (VoiceChimeStyle) -> Unit,
-) {
-    val colors = LocalNuiColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        VoiceChimeStyle.entries.forEach { style ->
-            val isSelected = selected == style
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(
-                        if (isSelected) colors.accent.copy(alpha = 0.18f) else Color.Transparent,
-                    )
-                    .clickable { onSelect(style) }
-                    .padding(vertical = 9.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    style.label,
-                    fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isSelected) colors.accentText else colors.text,
-                )
-            }
-        }
-    }
 }
 
 @Composable

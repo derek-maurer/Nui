@@ -25,7 +25,6 @@ struct SettingsView: View {
     @AppStorage(NuiChatTextScale.storageKey, store: NuiPreferences.defaults) private var chatTextScale = NuiChatTextScale.defaultValue
     @AppStorage("nui.chimeOnComplete", store: NuiPreferences.defaults) private var chimeOnComplete = true
     @AppStorage("nui.voiceModeChime", store: NuiPreferences.defaults) private var voiceModeChime = true
-    @AppStorage("nui.voiceChimeStyle", store: NuiPreferences.defaults) private var voiceChimeStyle = VoiceChimeStyle.glass.rawValue
     @AppStorage("nui.hapticOnComplete", store: NuiPreferences.defaults) private var hapticOnComplete = false
     @AppStorage("nui.toolApprovalMode", store: NuiPreferences.defaults) private var toolApprovalMode = "full"
     @AppStorage("nui.deviceVoiceRate", store: NuiPreferences.defaults) private var deviceVoiceRate = 0.5
@@ -305,36 +304,6 @@ struct SettingsView: View {
                             Toggle("Voice mode chimes", isOn: $voiceModeChime)
                                 .accessibilityIdentifier("settings.voiceModeChime")
                         }
-                        NuiSettingsDivider()
-                        NuiSettingsRow {
-                            HStack(spacing: 10) {
-                                Text("Voice chime sound")
-                                Spacer(minLength: 8)
-                                Picker("Voice chime sound", selection: $voiceChimeStyle) {
-                                    ForEach(VoiceChimeStyle.allCases) { style in
-                                        Text(style.label).tag(style.rawValue)
-                                    }
-                                }
-                                .labelsHidden()
-                                .pickerStyle(.menu)
-                                .accessibilityIdentifier("settings.voiceChimeStyle")
-                                Button {
-                                    let style = VoiceChimeStyle(rawValue: voiceChimeStyle) ?? .glass
-                                    Task { @MainActor in
-                                        await VoiceCuePlayer.preview(style: style)
-                                    }
-                                } label: {
-                                    Image(systemName: "play.circle.fill")
-                                        .font(.system(size: 22))
-                                        .foregroundStyle(NuiColors.accent)
-                                }
-                                .buttonStyle(.plain)
-                                .frame(minWidth: 32, minHeight: 32)
-                                .contentShape(Rectangle())
-                                .accessibilityLabel("Preview voice chime")
-                                .accessibilityIdentifier("settings.voiceChimePreview")
-                            }
-                        }
                         #if os(iOS)
                         NuiSettingsDivider()
                         NuiSettingsRow {
@@ -478,9 +447,6 @@ struct SettingsView: View {
                 if let url {
                     openURL(url)
                 }
-            }
-            .onDisappear {
-                VoiceCuePlayer.cancelPreview()
             }
             .navigationTitle("Settings")
             .tint(NuiColors.accent)
