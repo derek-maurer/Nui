@@ -5,6 +5,12 @@ import SwiftUI
 // `DotScopeSimulation.swift`, `DotScopeShaders.metal`), MIT License.
 // Copyright (c) 2026 Anomaly. See `NOTICE.md` in this folder.
 
+/// Shared gain curve for the dot-matrix scope: low RMS/dB meter values get a
+/// square-root lift so ordinary speech moves the traces strongly.
+private func amplifiedDotScopeLevel(_ raw: Float) -> Float {
+    min(1, max(0, sqrt(max(0, raw)) * 1.35))
+}
+
 /// The dictation bar's visual: an LED dot-matrix oscilloscope where your voice
 /// is a warm pearl trace, with phosphor trails and a soft glow behind the
 /// recording button. Under Reduce Motion it is the quiet state, still.
@@ -12,6 +18,13 @@ struct DictationScopeView: View {
     /// Room at each end for the bar's controls; the traces fade out there.
     var leadingInset: Float = 50
     var trailingInset: Float = 50
+    /// Optional per-trace levels for voice mode. When nil, the dictation
+    /// microphone meter drives both traces.
+    var youLevel: Float? = nil
+    var agentLevel: Float? = nil
+    /// Voice mode uses the warm trace for the user and the cool pearl trace for
+    /// the assistant; dictation draws both traces in the warm palette.
+    var useAgentPalette: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -23,7 +36,10 @@ struct DictationScopeView: View {
                 insets: SIMD2(leadingInset, trailingInset),
                 isStill: reduceMotion,
                 isPaused: scenePhase != .active,
-                isDark: colorScheme == .dark
+                isDark: colorScheme == .dark,
+                youLevel: youLevel,
+                agentLevel: agentLevel,
+                useAgentPalette: useAgentPalette
             )
         } else {
             DotScopeFallback()
@@ -134,6 +150,10 @@ final class DotScopeRenderer: NSObject, MTKViewDelegate {
     var insets: SIMD2<Float> = [DotScopeSimulation.windowInset, DotScopeSimulation.windowInset]
     var isDark = true
     var isStill = false
+    /// Voice mode levels override the dictation microphone meter.
+    var youLevelOverride: Float?
+    var agentLevelOverride: Float?
+    var useAgentPalette = false
 
     /// The device, queue and compiled pipeline every scope shares. Building
     /// them compiles the shaders, so `prewarm()` does it before the first
@@ -197,8 +217,19 @@ final class DotScopeRenderer: NSObject, MTKViewDelegate {
             let eased = easedInsets.map { $0 + (target - $0) * min(1, Float(elapsed) * 12) } ?? target
             easedInsets = eased
             simulation.windowInsets = eased
-            let level = levels.level
-            simulation.advance(by: elapsed, you: level, agent: level * 0.85, connected: true)
+            let meterLevel = levels.level
+            let you: Float
+            let agent: Float
+            if youLevelOverride != nil || agentLevelOverride != nil {
+                you = youLevelOverride ?? meterLevel
+                agent = agentLevelOverride ?? (meterLevel * 0.85)
+            } else {
+                // Dictation: lift the dB meter the same way voice mode does so
+                // normal speech visibly drives the dotted traces.
+                you = amplifiedDotScopeLevel(meterLevel)
+                agent = amplifiedDotScopeLevel(meterLevel * 0.85)
+            }
+            simulation.advance(by: elapsed, you: you, agent: agent, connected: true)
         }
 
         field.draw(in: view, grid: grid, beams: simulation.takeBeams(grid: grid), uniforms: uniforms(grid: grid))
@@ -207,7 +238,7 @@ final class DotScopeRenderer: NSObject, MTKViewDelegate {
     private var easedInsets: SIMD2<Float>?
 
     private func uniforms(grid: DotScopeGrid) -> Uniforms {
-        let (you, youCore, _, _) = DotScopeMetalShared.pearlPalette(dark: isDark)
+        let palette = DotScopeMetalShared.pearlPalette(dark: isDark)
         let eased = easedInsets ?? insets
         return Uniforms(
             grid: [grid.pitch, Float(grid.columns), Float(grid.rows), grid.scale],
@@ -215,10 +246,10 @@ final class DotScopeRenderer: NSObject, MTKViewDelegate {
             state: [simulation.live, isDark ? 1 : 0, 1, 1],
             window: [eased.x, 24, eased.y, 0],
             glow: [simulation.glow.x, simulation.glow.y, simulation.breath, simulation.live],
-            you: you,
-            youCore: youCore,
-            agent: you,
-            agentCore: youCore,
+            you: palette.you,
+            youCore: palette.youCore,
+            agent: useAgentPalette ? palette.agent : palette.you,
+            agentCore: useAgentPalette ? palette.agentCore : palette.youCore,
             bar: [0, grid.width, 0, 0],
             shape: [grid.height / 2, 0, 0, 0]
         )
@@ -242,6 +273,9 @@ struct DotScopeRepresentable: UIViewRepresentable {
     var isStill: Bool
     var isPaused: Bool
     var isDark: Bool
+    var youLevel: Float?
+    var agentLevel: Float?
+    var useAgentPalette: Bool
 
     final class Coordinator {
         let renderer: DotScopeRenderer?
@@ -272,6 +306,9 @@ struct DotScopeRepresentable: NSViewRepresentable {
     var isStill: Bool
     var isPaused: Bool
     var isDark: Bool
+    var youLevel: Float?
+    var agentLevel: Float?
+    var useAgentPalette: Bool
 
     final class Coordinator {
         let renderer: DotScopeRenderer?
@@ -326,6 +363,9 @@ private extension DotScopeRepresentable {
         renderer.insets = insets
         renderer.isDark = isDark
         renderer.isStill = isStill
+        renderer.youLevelOverride = youLevel
+        renderer.agentLevelOverride = agentLevel
+        renderer.useAgentPalette = useAgentPalette
 
         if isStill {
             renderer.resetClock()
@@ -349,6 +389,28 @@ private extension DotScopeRepresentable {
     }
 }
 
+/// Clips the dot-matrix scope to the open span between the bar's controls so
+/// no dots or glow can draw underneath the buttons. The shader also fades the
+/// traces inside this window; the mask makes that boundary physical.
+struct DotScopeControlsMask: View {
+    let leadingClear: CGFloat
+    let trailingClear: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                Color.clear
+                    .frame(width: max(0, leadingClear))
+                Color.black
+                Color.clear
+                    .frame(width: max(0, trailingClear))
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 // MARK: - Fallback
 
 /// A small Canvas dot grid for the rare case Metal or the shader library is
@@ -357,7 +419,9 @@ private struct DotScopeFallback: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
             Canvas { context, size in
-                let level = CGFloat(DictationLevels.shared.level)
+                let level = CGFloat(
+                    amplifiedDotScopeLevel(DictationLevels.shared.level)
+                )
                 let time = timeline.date.timeIntervalSinceReferenceDate
                 let pitch: CGFloat = 4
                 let columns = max(1, Int(size.width / pitch))

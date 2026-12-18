@@ -829,8 +829,18 @@ private struct MacFunnelShape: Shape {
 private struct MacSidebarFilledRowStyle: ButtonStyle {
     var cornerRadius: CGFloat = 10
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        Row(configuration: configuration, cornerRadius: cornerRadius)
+        if #available(macOS 26.0, *) {
+            configuration.label
+                .glassEffect(
+                    .regular.interactive(),
+                    in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                )
+                .opacity(configuration.isPressed ? 0.9 : 1)
+        } else {
+            Row(configuration: configuration, cornerRadius: cornerRadius)
+        }
     }
 
     private struct Row: View {

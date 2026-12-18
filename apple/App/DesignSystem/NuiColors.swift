@@ -29,6 +29,9 @@ enum NuiColors {
     static let voicePillMutedLeading = adaptive(light: 0xD7D6D0, dark: 0x3C3A37)
     static let voicePillMutedCenter = adaptive(light: 0xCCCBC5, dark: 0x484643)
     static let voicePillMutedTrailing = adaptive(light: 0xD9D8D3, dark: 0x393735)
+    /// Dark LED field behind the voice dock's dot-matrix scope.
+    static let voiceFieldBackground = adaptive(light: 0xECEBE5, dark: 0x151514)
+    static let voiceFieldBorder = adaptive(light: 0x24000000, dark: 0x24FFFFFF)
     static let rowBackground = adaptive(light: 0xF5F5F5, dark: 0x262626)
     static let actionBackground = adaptive(light: 0x1F1E1C, dark: 0xF5F4EF)
     static let actionIcon = adaptive(light: 0xF5F4EF, dark: 0x1A1918)

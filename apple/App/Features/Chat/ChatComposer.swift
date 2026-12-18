@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 struct ChatComposer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.nuiChatTextScale) private var chatTextScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var fileImporterPresented = false
     @State private var optionsPresented = false
     @State private var photoItems: [PhotosPickerItem] = []
@@ -47,56 +48,55 @@ struct ChatComposer: View {
 
                 composerTextField
 
-                if dictation.isActive {
-                    dictationBar
-                } else {
-                    if case .failed(let message) = dictation.state {
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 11))
-                                .foregroundStyle(NuiColors.danger)
-                            Text(message)
-                                .font(.system(size: 12))
-                                .foregroundStyle(NuiColors.danger)
-                                .lineLimit(2)
-                            Spacer(minLength: 6)
-                            Button("Dismiss") {
-                                Task { await dictation.cancel() }
+                // Keep the controls and dictation bar in one slot so they
+                // cross-fade while the card springs to its shorter height
+                // instead of stacking and stretching the card mid-transition.
+                ZStack(alignment: .center) {
+                    if dictation.isActive {
+                        dictationBar
+                            .transition(dictationBarTransition)
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if case .failed(let message) = dictation.state {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(NuiColors.danger)
+                                    Text(message)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(NuiColors.danger)
+                                        .lineLimit(2)
+                                    Spacer(minLength: 6)
+                                    Button("Dismiss") {
+                                        Task { await dictation.cancel() }
+                                    }
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(NuiColors.text)
+                                    .buttonStyle(.plain)
+                                }
                             }
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(NuiColors.text)
-                            .buttonStyle(.plain)
-                        }
-                    }
 
-                    HStack(spacing: 8) {
-                        optionsButton
-                        modelMenu
-                        Spacer(minLength: 8)
-                        dictationButton
-                        trailingAction
+                            HStack(spacing: 8) {
+                                optionsButton
+                                modelMenu
+                                Spacer(minLength: 8)
+                                dictationButton
+                                trailingAction
+                            }
+                        }
+                        .transition(composerControlsTransition)
                     }
                 }
+                .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)
             .padding(.bottom, 8)
-            .background {
-                RoundedRectangle(cornerRadius: NuiRadius.xl, style: .continuous)
-                    #if os(iOS)
-                    .fill(.regularMaterial)
-                    #else
-                    .fill(NuiColors.surface.opacity(0.92))
-                    #endif
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: NuiRadius.xl, style: .continuous)
-                    #if os(iOS)
-                    .stroke(NuiColors.border, lineWidth: 0.5)
-                    #else
-                    .stroke(NuiColors.borderStrong, lineWidth: 1)
-                    #endif
-            }
+            .modifier(NuiComposerGlassModifier())
+            .animation(
+                NuiMotion.composerMorph(reduceMotion: reduceMotion),
+                value: dictation.isActive
+            )
             #if os(iOS)
             .opacity(hidesForSendTransition ? 0 : 1)
             .animation(.easeOut(duration: 0.12), value: hidesForSendTransition)
@@ -227,7 +227,23 @@ struct ChatComposer: View {
         }
         .opacity(dictation.isActive || hidesForSendTransition ? 0 : 1)
         .animation(nil, value: hidesForSendTransition)
+        .offset(y: dictation.isActive && !reduceMotion ? -8 : 0)
         .frame(height: dictation.isActive ? 0 : nil)
+    }
+
+    /// Option A "Morphing Glass": the dictation row springs open from the
+    /// center of the composer card, while the controls fold away.
+    private var dictationBarTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .modifier(
+            active: DictationBarTransitionModifier(scaleX: 0.35, opacity: 0),
+            identity: DictationBarTransitionModifier(scaleX: 1, opacity: 1)
+        )
+    }
+
+    private var composerControlsTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .opacity.combined(with: .scale(scale: 0.94, anchor: .center))
     }
 
     private var composerPlaceholder: String {
@@ -368,7 +384,7 @@ struct ChatComposer: View {
     }
 
     private var dictationBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DictationBarMetrics.spacing) {
             Button {
                 Task {
                     await dictation.cancel()
@@ -378,7 +394,10 @@ struct ChatComposer: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(NuiColors.text)
-                    .frame(width: 36, height: 36)
+                    .frame(
+                        width: DictationBarMetrics.buttonSize,
+                        height: DictationBarMetrics.buttonSize
+                    )
                     .background(NuiColors.text.opacity(0.08), in: Circle())
             }
             .buttonStyle(.plain)
@@ -396,7 +415,10 @@ struct ChatComposer: View {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(NuiColors.text)
-                    .frame(width: 36, height: 36)
+                    .frame(
+                        width: DictationBarMetrics.buttonSize,
+                        height: DictationBarMetrics.buttonSize
+                    )
                     .background(NuiColors.text.opacity(0.08), in: Circle())
             }
             .buttonStyle(.plain)
@@ -412,7 +434,10 @@ struct ChatComposer: View {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(NuiColors.onAccent)
-                    .frame(width: 36, height: 36)
+                    .frame(
+                        width: DictationBarMetrics.buttonSize,
+                        height: DictationBarMetrics.buttonSize
+                    )
                     .background(NuiColors.accent, in: Circle())
             }
             .buttonStyle(.plain)
@@ -423,12 +448,22 @@ struct ChatComposer: View {
         .frame(height: 44)
         .background {
             // OpenCode's LED dot-matrix oscilloscope: the voice arrives as a
-            // warm pearl trace with phosphor trails. The insets leave room for
-            // Cancel on the left and Stop/Send on the right.
-            DictationScopeView(leadingInset: 50, trailingInset: 96)
-                .padding(.vertical, -6)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            // warm pearl trace with phosphor trails. Mask to the span between
+            // Cancel on the left and Stop/Send on the right so the field never
+            // draws underneath the buttons.
+            DictationScopeView(
+                leadingInset: DictationBarMetrics.scopeLeadingInset,
+                trailingInset: DictationBarMetrics.scopeTrailingInset
+            )
+            .padding(.vertical, -6)
+            .mask {
+                DotScopeControlsMask(
+                    leadingClear: DictationBarMetrics.leadingControlsWidth,
+                    trailingClear: DictationBarMetrics.trailingControlsWidth
+                )
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 
@@ -834,6 +869,61 @@ struct ChatComposer: View {
                         ?? "The photo could not be added."
                 }
             }
+        }
+    }
+}
+
+/// Horizontal bloom used when the dictation row takes over the composer's
+/// controls slot.
+private struct DictationBarTransitionModifier: ViewModifier {
+    let scaleX: CGFloat
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(x: scaleX, y: 1, anchor: .center)
+            .opacity(opacity)
+    }
+}
+
+private enum DictationBarMetrics {
+    static let buttonSize: CGFloat = 36
+    static let spacing: CGFloat = 10
+    static let leadingControlsWidth = buttonSize
+    static let trailingControlsWidth = buttonSize * 2 + spacing
+    static let scopeLeadingInset: Float = 50
+    static let scopeTrailingInset: Float = 96
+}
+
+/// The composer card: real Liquid Glass on iOS/macOS 26+, with the previous
+/// material/flat surface as the fallback on earlier systems.
+private struct NuiComposerGlassModifier: ViewModifier {
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: NuiRadius.xl, style: .continuous)
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            #if os(iOS)
+            content
+                .background {
+                    shape.fill(.regularMaterial)
+                }
+                .overlay {
+                    shape.stroke(NuiColors.border, lineWidth: 0.5)
+                }
+            #else
+            content
+                .background {
+                    shape.fill(NuiColors.surface.opacity(0.92))
+                }
+                .overlay {
+                    shape.stroke(NuiColors.borderStrong, lineWidth: 1)
+                }
+            #endif
         }
     }
 }

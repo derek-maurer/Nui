@@ -124,7 +124,7 @@ fun RealtimeDockHost(
                 VoiceDock(
                     status = realtimeStatusLabel(controller, approval),
                     caption = if (controller.speaking) {
-                        "Tap the voice pill to interrupt"
+                        "Tap the field to interrupt"
                     } else {
                         null
                     },
@@ -299,7 +299,7 @@ private fun RealtimeDemoDock(
                 VoiceDock(
                     status = status,
                     caption = if (model.voiceDemoSpeaking) {
-                        "Tap the voice pill to interrupt"
+                        "Tap the field to interrupt"
                     } else {
                         null
                     },
@@ -451,7 +451,7 @@ private fun realtimeStatusLabel(
     controller.isStarting -> "Connecting…"
     approval -> "Review the approval in chat"
     controller.speaking -> "Speaking"
-    controller.working -> "Thinking…"
+    controller.working -> controller.progress ?: "Thinking…"
     controller.muted -> "Microphone muted"
     else -> "Listening"
 }

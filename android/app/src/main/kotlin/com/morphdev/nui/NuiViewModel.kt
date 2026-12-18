@@ -182,6 +182,11 @@ data class QueuedUiMessage(
     val conversationId: String?,
 )
 
+data class ChatScrollRequest(
+    val sequence: Int,
+    val messageId: String,
+)
+
 class NuiViewModel(private val container: AppContainer) : ViewModel() {
     sealed interface Phase {
         data object Loading : Phase
@@ -231,6 +236,8 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
     var messages by mutableStateOf<List<ChatMessage>>(emptyList())
+        private set
+    var chatScrollRequest by mutableStateOf<ChatScrollRequest?>(null)
         private set
     var isWorking by mutableStateOf(false)
         private set
@@ -546,6 +553,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     private var token: String? = null
     private var sendJob: Job? = null
     private var sendCompletion: CompletableDeferred<Unit>? = null
+    private var chatScrollSequence = 0
     private var voiceDispatch = false
     private var socket: SocketIOClient? = null
 
@@ -988,6 +996,9 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         currentAssistantId = assistant.id
         isStreaming = true
         error = null
+        if (voiceDispatch) {
+            requestChatScrollTo(user.id)
+        }
         val turnToolIds = selectedToolIds.toList()
         val turnFolderId = composerFolderId
         val turnParams = buildJsonObject {
@@ -1438,6 +1449,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     fun startNewChat() {
         stopVoiceSession()
         stop()
+        chatScrollRequest = null
         activeConversationId = null
         messages = emptyList()
         composerText = ""
@@ -1652,6 +1664,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun openConversation(id: String) {
+        chatScrollRequest = null
         composerFolderId = conversations.firstOrNull { it.id == id }?.folderId
         selectedToolIds = emptySet()
         val resolved = client
@@ -3008,6 +3021,11 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         handsFree?.resume()
     }
 
+    private fun requestChatScrollTo(messageId: String) {
+        chatScrollSequence += 1
+        chatScrollRequest = ChatScrollRequest(chatScrollSequence, messageId)
+    }
+
     suspend fun sendVoiceTurn(text: String): StandardVoiceReply {
         if (client == null || selectedModel == null || isStreaming) {
             return StandardVoiceReply(content = "", hadError = true)
@@ -3047,6 +3065,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             conversation = conversation,
             title = chatTitle,
             model = currentModel.id,
+            onUserMessage = { message -> requestChatScrollTo(message.id) },
         )
         val decisions = RealtimeDecisionHost()
         return RealtimeSession(

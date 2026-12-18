@@ -319,6 +319,7 @@ public extension OpenWebUIClient {
         messages: [ChatMessage],
         attachments: [ChatAttachment] = [],
         webSearch: Bool = false,
+        voice: Bool = false,
         toolIDs: [String] = [],
         params: JSONObject = [:]
     ) async throws -> OpenWebUISocketTurn {
@@ -385,7 +386,13 @@ public extension OpenWebUIClient {
             "parent_id": parentID.map(JSONValue.string) ?? .null,
             "user_message": .object(userObject),
             "session_id": .string(sessionID),
-            "features": .object(["web_search": .bool(webSearch)]),
+            "features": .object({
+                var features: JSONObject = ["web_search": .bool(webSearch)]
+                if voice {
+                    features["voice"] = .bool(true)
+                }
+                return features
+            }()),
         ]
         if !documents.isEmpty {
             body["files"] = .array(documents)
@@ -624,19 +631,14 @@ public extension OpenWebUIClient {
                         events.append(.text(text))
                     }
                 }
-                let finish = choice["finish_reason"]?.stringValue
-                // A raw provider `finish_reason` is only authoritative for a
-                // turn that never ran a tool. Open WebUI pauses a tool turn
-                // after the provider's finish chunk, executes the tool (web
-                // search, MCP, …) and re-streams the continuation on this same
-                // socket, ending it with its own `done: true` frame.
-                let finishIsTerminal = finish.map(Self.isTerminalFinishReason) ?? false
-                let terminal = !toolCallSeen && finishIsTerminal
-                if terminal {
-                    events.append(.completed)
-                }
+                // A provider `finish_reason` is never the end of an Open WebUI
+                // socket turn. Open WebUI can hide the tool-call iteration
+                // (for example Ollama native function calling), pause after
+                // the provider's finish chunk to run the tool, then re-stream
+                // the continuation on the same socket. Only Open WebUI's own
+                // `done: true` frame (or an explicit error/cancel) is terminal.
                 if !events.isEmpty {
-                    return (events, terminal, toolCallSeen)
+                    return (events, false, toolCallSeen)
                 }
             }
             if done {
@@ -689,15 +691,6 @@ public extension OpenWebUIClient {
             }
         }
         return false
-    }
-
-    private static func isTerminalFinishReason(_ reason: String) -> Bool {
-        switch reason {
-        case "stop", "length", "content_filter":
-            return true
-        default:
-            return false
-        }
     }
 
     private static func parseQuestions(

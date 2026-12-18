@@ -85,6 +85,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.morphdev.nui.core.backends.openwebui.ConversationSummary
 import com.morphdev.nui.core.backends.openwebui.Folder
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.nuiGlass
 import kotlinx.coroutines.delay
 
 /**
@@ -1055,8 +1056,11 @@ private fun DrawerFooter(
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(colors.accent)
+                .nuiGlass(
+                    RoundedCornerShape(999.dp),
+                    accentTint = true,
+                    shadowElevation = 6.dp,
+                )
                 .clickable(role = Role.Button, onClick = onNewChat)
                 .padding(horizontal = 18.dp)
                 .height(46.dp),

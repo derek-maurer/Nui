@@ -172,6 +172,43 @@ class RealtimeCallControllerTest {
     }
 
     @Test
+    fun interruptCancelsActiveResponseAndDropsLateAudioAndTranscript() {
+        val channel = FakeChannel()
+        val playback = FakePlayback()
+        val controller = controller(channel, FakeCapture(), playback)
+        channel.emit(RealtimeEvent.ResponseStarted("r1"))
+        channel.emit(RealtimeEvent.Audio("i1", ByteArray(4), "r1"))
+        assertEquals(1, playback.played.size)
+        playback.rendered = 24_000
+
+        controller.interruptAndTruncate()
+
+        assertEquals(listOf("r1"), channel.cancelled)
+        assertEquals("i1", channel.truncatedItem)
+        assertEquals(0L, playback.truncatedTo)
+        assertFalse(controller.speaking)
+
+        channel.emit(RealtimeEvent.Audio("i1", ByteArray(4), "r1"))
+        channel.emit(RealtimeEvent.TranscriptDone("i1", "late words"))
+        assertEquals(1, playback.played.size)
+        assertFalse(controller.transcript.contains("late words"))
+    }
+
+    @Test
+    fun interruptStopsLocalPlaybackEvenWithoutProviderIds() {
+        val channel = FakeChannel()
+        val playback = FakePlayback()
+        val controller = controller(channel, FakeCapture(), playback)
+        playback.rendered = 12_000
+
+        controller.interruptAndTruncate()
+
+        assertEquals(0L, playback.truncatedTo)
+        assertNull(channel.truncatedItem)
+        assertTrue(channel.cancelled.isEmpty())
+    }
+
+    @Test
     fun stopBeforeAnyCallIsIdempotent() {
         val channel = FakeChannel()
         val controller = controller(channel, FakeCapture(), FakePlayback())
@@ -210,6 +247,8 @@ class RealtimeCallControllerTest {
         var closed = false
         var lastResponded: String? = null
         var lastRespondedCallId: String? = null
+        val results = mutableListOf<Triple<String, String, String>>()
+        val cancelled = mutableListOf<String>()
         var truncatedItem: String? = null
         var truncatedSamples: Long = 0
         var truncatedLatency: Long? = null
@@ -231,12 +270,17 @@ class RealtimeCallControllerTest {
             lastResponded = itemId
         }
 
-        override fun respond(callId: String, itemId: String) {
-            lastResponded = itemId
+        override fun sendResult(callId: String, status: String, answer: String) {
+            results.add(Triple(callId, status, answer))
+        }
+
+        override fun respondToResult(callId: String) {
             lastRespondedCallId = callId
         }
 
-        override fun cancel(responseId: String) = Unit
+        override fun cancel(responseId: String) {
+            cancelled.add(responseId)
+        }
 
         override fun truncate(
             itemId: String,
@@ -409,8 +453,12 @@ class RealtimeCallControllerTest {
         assertEquals("call-9", call.callId)
         assertEquals("input-9", call.inputItemId)
         assertEquals("model-1", call.model)
-        assertEquals("item-9", channel.lastResponded)
+        assertNull(channel.lastResponded)
         assertEquals("call-9", channel.lastRespondedCallId)
+        assertEquals(
+            Triple("call-9", "completed", "Answer"),
+            channel.results.single(),
+        )
         assertEquals("Answer ready in chat", controller.status)
     }
 
@@ -441,9 +489,13 @@ class RealtimeCallControllerTest {
             callId: String,
             inputItemId: String?,
             sink: RealtimeChatSink,
+            onStatus: (String) -> Unit,
+            onResult: (status: String, answer: String) -> Unit,
         ): Boolean {
             calls.add(Call(userMessage, model, callId, inputItemId))
+            onStatus("Searching the web")
             sink.delegatedAnswer(callId, inputItemId, "completed", "Answer", model)
+            onResult("completed", "Answer")
             return true
         }
     }

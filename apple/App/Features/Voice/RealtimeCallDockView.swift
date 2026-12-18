@@ -27,7 +27,7 @@ struct RealtimeVoiceDockView: View {
         if let controller {
             NuiVoiceDock(
                 status: statusLabel(controller),
-                caption: controller.speaking ? "Tap the voice pill to interrupt" : nil,
+                caption: controller.speaking ? "Tap the field to interrupt" : nil,
                 listening: listening(controller),
                 thinking: controller.working
                     && !controller.speaking
@@ -72,7 +72,9 @@ struct RealtimeVoiceDockView: View {
         if controller.isStarting { return "Connecting…" }
         if controller.approval { return "Review the approval in chat" }
         if controller.speaking { return "Speaking" }
-        if controller.working { return model.chatStatus ?? "Thinking…" }
+        if controller.working {
+            return controller.delegatedStatus ?? model.chatStatus ?? "Thinking…"
+        }
         if controller.muted { return "Microphone muted" }
         return "Listening"
     }
@@ -144,7 +146,7 @@ private struct RealtimeVoiceDemoDock: View {
     var body: some View {
         NuiVoiceDock(
             status: statusLabel,
-            caption: model.voiceDemoSpeaking ? "Tap the voice pill to interrupt" : nil,
+            caption: model.voiceDemoSpeaking ? "Tap the field to interrupt" : nil,
             listening: !model.voiceDemoSpeaking
                 && !model.voiceDemoWorking
                 && !model.voiceDemoApproval
@@ -271,7 +273,9 @@ struct RealtimeMinimizedPill: View {
         if controller.isStarting { return "Connecting…" }
         if controller.approval { return "Approval required" }
         if controller.speaking { return "Speaking" }
-        if controller.working { return model.chatStatus ?? "Thinking…" }
+        if controller.working {
+            return controller.delegatedStatus ?? model.chatStatus ?? "Thinking…"
+        }
         if controller.muted { return "Microphone muted" }
         return "Listening"
     }

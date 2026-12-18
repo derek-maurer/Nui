@@ -65,6 +65,7 @@ class RealtimeChatRecorder(
     private val model: String,
     private val saveTimeoutMillis: Long = 8_000,
     private val clock: () -> Long = { System.currentTimeMillis() / 1_000 },
+    private val onUserMessage: (ChatMessage) -> Unit = {},
 ) : RealtimeChatSink {
 
     override suspend fun userTranscript(
@@ -85,6 +86,7 @@ class RealtimeChatRecorder(
             ),
         )
         append(message)
+        onUserMessage(message)
         return message
     }
 

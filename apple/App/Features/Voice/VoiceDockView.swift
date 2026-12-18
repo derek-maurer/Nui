@@ -21,16 +21,62 @@ struct NuiVoiceDock: View {
     var onRetry: (() -> Void)?
     var footer: AnyView?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dockWidth: CGFloat = 390
+    @State private var fieldRevealed = false
+    @State private var statusRevealed = false
 
+    private var fieldShown: Bool { reduceMotion || fieldRevealed }
+    private var statusShown: Bool { reduceMotion || statusRevealed }
     private var retrying: Bool { error != nil && onRetry != nil }
     private var tight: Bool { dockWidth > 0 && dockWidth < 320 }
     private var compact: Bool { dockWidth > 0 && dockWidth < 380 }
     private var circleSize: CGFloat { tight ? 40 : compact ? 44 : 50 }
     private var controlsGap: CGFloat { tight ? 6 : 8 }
+    private var fieldControlGap: CGFloat { tight ? 4 : 6 }
     private var iconSize: CGFloat { tight ? 18 : compact ? 20 : 22 }
-    private var pillMinWidth: CGFloat { tight ? 48 : compact ? 60 : 72 }
-    private var pillBarHeight: CGFloat { tight ? 18 : compact ? 21 : 24 }
+    private var fieldHeight: CGFloat { circleSize + 14 }
+    private var trailingButtonCount: Int {
+        1 + (stopTurnAction == nil ? 0 : 1)
+    }
+    private var leadingControlsWidth: CGFloat {
+        8 + circleSize
+    }
+    private var trailingControlsWidth: CGFloat {
+        let count = trailingButtonCount
+        return 8 + CGFloat(count) * circleSize
+            + CGFloat(max(0, count - 1)) * fieldControlGap
+    }
+    private var fieldScopeLeadingInset: Float {
+        Float(leadingControlsWidth + 14)
+    }
+    private var fieldScopeTrailingInset: Float {
+        Float(trailingControlsWidth + 14)
+    }
+    private var stopTurnAction: (() -> Void)? {
+        if speaking, let onInterrupt { return onInterrupt }
+        if let onStop { return onStop }
+        return nil
+    }
+    private var scopeLevels: (you: Float, agent: Float) {
+        let current = Float(min(1, max(0, level)))
+        if muted || error != nil { return (0, 0) }
+        if speaking {
+            return (0.04, amplifiedScopeLevel(max(current, 0.34)))
+        }
+        if listening {
+            return (amplifiedScopeLevel(max(current, 0.05)), 0.04)
+        }
+        return (0.16, 0.16)
+    }
+
+    /// The dock's RMS meters peak far lower than the dictation scope's dB
+    /// scale, which made the voice trace barely move. Lift the response with a
+    /// square-root curve so normal speech clearly moves the warm/cool traces
+    /// while silence stays gentle.
+    private func amplifiedScopeLevel(_ raw: Float) -> Float {
+        min(1, max(0, sqrt(max(0, raw)) * 1.35))
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -39,8 +85,14 @@ struct NuiVoiceDock: View {
             }
 
             statusPill
+                .opacity(statusShown ? 1 : 0)
+                .offset(y: statusShown || reduceMotion ? 0 : 10)
+                .animation(
+                    reduceMotion ? nil : NuiMotion.voiceStatusSettle,
+                    value: statusRevealed
+                )
 
-            if let caption, !caption.isEmpty {
+            if let caption, !caption.isEmpty, !speaking {
                 Text(caption)
                     .font(.system(size: 12))
                     .foregroundStyle(error == nil ? NuiColors.textFaint : NuiColors.danger)
@@ -49,7 +101,16 @@ struct NuiVoiceDock: View {
                     .accessibilityIdentifier("voice.caption")
             }
 
-            controls
+            voiceField
+                .scaleEffect(
+                    x: fieldShown ? 1 : 0.42,
+                    y: 1,
+                    anchor: .bottom
+                )
+                .animation(
+                    reduceMotion ? nil : NuiMotion.voiceFieldBloom,
+                    value: fieldRevealed
+                )
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 10)
@@ -75,6 +136,17 @@ struct NuiVoiceDock: View {
                         dockWidth = width
                     }
             }
+        }
+        .task {
+            guard !reduceMotion else { return }
+            // Let the hidden first frame land before blooming the field; the
+            // status pill follows one beat later, as in the mockup.
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            fieldRevealed = true
+            try? await Task.sleep(for: .milliseconds(70))
+            guard !Task.isCancelled else { return }
+            statusRevealed = true
         }
     }
 
@@ -119,132 +191,115 @@ struct NuiVoiceDock: View {
         return NuiColors.accent
     }
 
-    // MARK: - Controls
+    // MARK: - Dot-matrix voice field
 
-    private var controls: some View {
-        HStack(spacing: controlsGap) {
-            if retrying {
-                circleButton(
-                    systemImage: "arrow.clockwise",
-                    tint: NuiColors.accent,
-                    background: NuiColors.accent.opacity(0.18),
-                    border: NuiColors.accent.opacity(0.4),
-                    label: "Retry voice mode",
-                    identifier: "voice.retry"
-                ) {
-                    onRetry?()
-                }
-            } else {
-                circleButton(
-                    systemImage: muted ? "mic.slash.fill" : "mic.fill",
-                    tint: muted ? NuiColors.accent : NuiColors.text,
-                    background: muted
-                        ? NuiColors.accent.opacity(0.2)
-                        : NuiColors.surface.opacity(0.94),
-                    border: muted ? NuiColors.accent.opacity(0.45) : NuiColors.border,
-                    label: muted ? "Unmute microphone" : "Mute microphone",
-                    identifier: "voice.mute",
-                    action: onMute
-                )
+    private var voiceField: some View {
+        ZStack {
+            Button {
+                if speaking { onInterrupt?() }
+            } label: {
+                ZStack(alignment: .bottom) {
+                    DictationScopeView(
+                        leadingInset: fieldScopeLeadingInset,
+                        trailingInset: fieldScopeTrailingInset,
+                        youLevel: scopeLevels.you,
+                        agentLevel: scopeLevels.agent,
+                        useAgentPalette: true
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .mask {
+                        DotScopeControlsMask(
+                            leadingClear: leadingControlsWidth,
+                            trailingClear: trailingControlsWidth
+                        )
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
 
-                waveformPill
-            }
-
-            if let onStop {
-                circleButton(
-                    systemImage: "stop.fill",
-                    tint: NuiColors.text,
-                    background: NuiColors.surface.opacity(0.94),
-                    border: NuiColors.border,
-                    label: "Stop the assistant's pending turn",
-                    identifier: "voice.stopTurn"
-                ) {
-                    onStop()
-                }
-            }
-
-            circleButton(
-                systemImage: "xmark",
-                tint: NuiColors.danger,
-                background: NuiColors.danger.opacity(0.18),
-                border: NuiColors.danger.opacity(0.4),
-                label: "End voice mode",
-                identifier: "voice.end"
-            ) {
-                onEnd()
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var waveformPill: some View {
-        Button {
-            if speaking { onInterrupt?() }
-        } label: {
-            TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
-                let time = timeline.date.timeIntervalSinceReferenceDate
-                HStack(spacing: 4) {
-                    ForEach(0..<9, id: \.self) { index in
-                        Capsule()
-                            .fill(barColor)
-                            .frame(width: 3.5, height: barHeight(index: index, time: time))
+                    if speaking, let caption, !caption.isEmpty {
+                        Text(caption)
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundStyle(NuiColors.text.opacity(0.46))
+                            .lineLimit(1)
+                            .padding(.bottom, 4)
+                            .allowsHitTesting(false)
+                            .accessibilityIdentifier("voice.caption")
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(pillGradient, in: Capsule())
-                .shadow(
-                    color: muted ? .clear : NuiColors.accent.opacity(0.35),
-                    radius: 14,
-                    y: 2
-                )
+                .frame(maxWidth: .infinity)
+                .frame(height: fieldHeight)
+                .background(NuiColors.voiceFieldBackground, in: Capsule())
+                .overlay {
+                    Capsule().stroke(NuiColors.voiceFieldBorder, lineWidth: 0.75)
+                }
+                .clipShape(Capsule())
+                .contentShape(Capsule())
             }
-            .frame(height: circleSize)
+            .buttonStyle(.plain)
+            .allowsHitTesting(speaking && onInterrupt != nil)
+            .accessibilityLabel(speaking ? "Interrupt the assistant" : "Voice input")
+            .accessibilityIdentifier("voice.interrupt")
+
+            HStack(spacing: fieldControlGap) {
+                if retrying {
+                    circleButton(
+                        systemImage: "arrow.clockwise",
+                        tint: NuiColors.accent,
+                        background: NuiColors.accent.opacity(0.18),
+                        border: NuiColors.accent.opacity(0.4),
+                        label: "Retry voice mode",
+                        identifier: "voice.retry"
+                    ) {
+                        onRetry?()
+                    }
+                } else {
+                    circleButton(
+                        systemImage: muted ? "mic.slash.fill" : "mic.fill",
+                        tint: muted ? NuiColors.accent : NuiColors.text,
+                        background: muted
+                            ? NuiColors.accent.opacity(0.2)
+                            : NuiColors.surface.opacity(0.82),
+                        border: muted ? NuiColors.accent.opacity(0.45) : NuiColors.border,
+                        label: muted ? "Unmute microphone" : "Mute microphone",
+                        identifier: "voice.mute",
+                        action: onMute
+                    )
+                }
+
+                Spacer(minLength: 0)
+
+                if let stopTurnAction {
+                    circleButton(
+                        systemImage: "stop.fill",
+                        tint: NuiColors.text,
+                        background: NuiColors.surface.opacity(0.82),
+                        border: NuiColors.border,
+                        label: speaking
+                            ? "Stop speaking"
+                            : "Stop the assistant's pending turn",
+                        identifier: "voice.stopTurn"
+                    ) {
+                        stopTurnAction()
+                    }
+                }
+
+                circleButton(
+                    systemImage: "xmark",
+                    tint: NuiColors.danger,
+                    background: NuiColors.danger.opacity(0.18),
+                    border: NuiColors.danger.opacity(0.4),
+                    label: "End voice mode",
+                    identifier: "voice.end"
+                ) {
+                    onEnd()
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 8)
         }
-        .buttonStyle(.plain)
-        .frame(minWidth: pillMinWidth, maxWidth: 220)
-        .allowsHitTesting(speaking && onInterrupt != nil)
-        .accessibilityLabel(speaking ? "Interrupt the assistant" : "Voice input")
-        .accessibilityIdentifier("voice.interrupt")
-    }
-
-    private var pillGradient: LinearGradient {
-        LinearGradient(
-            colors: muted
-                ? [
-                    NuiColors.voicePillMutedLeading,
-                    NuiColors.voicePillMutedCenter,
-                    NuiColors.voicePillMutedTrailing,
-                ]
-                : [
-                    NuiColors.accent.opacity(0.72),
-                    NuiColors.accent,
-                    NuiColors.accent.opacity(0.55),
-                ],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-    }
-
-    private var barColor: Color {
-        muted ? NuiColors.background.opacity(0.35) : .black.opacity(0.55)
-    }
-
-    private func barHeight(index: Int, time: TimeInterval) -> CGFloat {
-        let shape: [CGFloat] = [0.32, 0.52, 0.8, 0.58, 1, 0.58, 0.8, 0.52, 0.32]
-        let barHeight = pillBarHeight
-        let base = barHeight * 0.08
-        let wobble = 0.5 + 0.5 * sin(time * 3.8 + Double(index) * 0.9)
-
-        let target: CGFloat
-        if speaking {
-            target = 0.16 + (0.32 + wobble * 0.52) * shape[index]
-        } else if listening {
-            let energy = min(1, max(0, level) * 1.8)
-            target = 0.16 + energy * (0.7 + wobble * 0.55) * shape[index]
-        } else {
-            target = 0.08 + wobble * 0.05
-        }
-        return max(base, barHeight * target)
+        .frame(maxWidth: .infinity)
+        .frame(height: fieldHeight)
+        .shadow(color: .black.opacity(0.3), radius: 12, x: 0, y: 5)
     }
 
     private func circleButton(
@@ -332,7 +387,7 @@ struct VoiceDockView: View {
 
     private var caption: String? {
         if let failedMessage { return failedMessage }
-        if status == .speaking { return "Tap the voice pill to interrupt" }
+        if status == .speaking { return "Tap the field to interrupt" }
         if status == .paused { return "Tap the mic to resume." }
         return nil
     }

@@ -338,6 +338,94 @@ final class OpenWebUIClientTests: XCTestCase {
         XCTAssertEqual(savedID, "saved")
     }
 
+    func testSaveChatWritesVoiceMetaAndLoadChatPreservesIt() async throws {
+        let bodies = PathBox()
+        MockURLProtocol.handler = { request in
+            if request.url?.path == "/api/v1/chats/new" {
+                let body = try XCTUnwrap(requestBody(request))
+                bodies.values.append(String(decoding: body, as: UTF8.self))
+                return (response(request, status: 200), Data(#"{"id":"chat-1"}"#.utf8))
+            }
+            if request.url?.path == "/api/v1/chats/chat-1" {
+                return (
+                    response(request, status: 200),
+                    Data(
+                        """
+                        {
+                          "id": "chat-1",
+                          "title": "Voice",
+                          "chat": {
+                            "history": {
+                              "currentId": "m1",
+                              "messages": {
+                                "m1": {
+                                  "id": "m1",
+                                  "role": "user",
+                                  "content": "Hello",
+                                  "meta": {
+                                    "custom": {"keep": true},
+                                    "voice": {
+                                      "call_id": "call-1",
+                                      "input_item_id": "input-1",
+                                      "model": "model-1",
+                                      "voice": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                        """.utf8
+                    )
+                )
+            }
+            XCTFail("Unexpected request: \(request.url?.absoluteString ?? "nil")")
+            return (response(request, status: 500), Data())
+        }
+        let client = try OpenWebUIClient(
+            baseURL: "https://example.test",
+            token: "token-1",
+            session: testSession()
+        )
+        let meta = VoiceMetadata.merge(
+            ["custom": .object(["keep": .bool(true)])],
+            patch: VoiceMetadata.user(
+                callID: "call-1",
+                inputItemID: "input-1",
+                model: "model-1"
+            )
+        )
+        let saved = try await client.saveChat(
+            conversationID: nil,
+            title: "Voice",
+            model: "model-1",
+            messages: [
+                ChatMessage(
+                    id: "m1",
+                    role: "user",
+                    content: "Hello",
+                    parentID: nil,
+                    timestamp: 1_700_000_000,
+                    model: nil,
+                    done: true,
+                    raw: ["meta": .object(meta)]
+                ),
+            ]
+        )
+        XCTAssertEqual(saved, "chat-1")
+        let savedBody = try XCTUnwrap(bodies.values.last)
+        XCTAssertTrue(savedBody.contains("\"meta\""))
+        XCTAssertTrue(savedBody.contains("\"call_id\":\"call-1\""))
+        XCTAssertTrue(savedBody.contains("\"input_item_id\":\"input-1\""))
+        XCTAssertTrue(savedBody.contains("\"custom\""))
+
+        let loaded = try await client.loadChat(id: "chat-1")
+        let loadedMeta = try XCTUnwrap(loaded.messages.first?.raw["meta"]?.objectValue)
+        XCTAssertEqual(VoiceMetadata.callID(loadedMeta), "call-1")
+        XCTAssertEqual(loadedMeta["custom"]?["keep"]?.boolValue, true)
+    }
+
     func testUploadsMultipartAndWaitsForProcessing() async throws {
         MockURLProtocol.handler = { request in
             if request.url?.path == "/api/v1/files" || request.url?.path == "/api/v1/files/" {

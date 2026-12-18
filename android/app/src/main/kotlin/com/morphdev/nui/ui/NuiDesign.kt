@@ -28,6 +28,8 @@ data class NuiPalette(
     val rowBackground: Color,
     val actionBackground: Color,
     val actionIcon: Color,
+    val voiceFieldBackground: Color,
+    val voiceFieldBorder: Color,
 ) {
     companion object {
         val Light = NuiPalette(
@@ -48,6 +50,8 @@ data class NuiPalette(
             rowBackground = Color(0xFFF5F5F5),
             actionBackground = Color(0xFF1F1E1C),
             actionIcon = Color(0xFFF5F4EF),
+            voiceFieldBackground = Color(0xFFECEBE5),
+            voiceFieldBorder = Color(0x24000000),
         )
 
         val Dark = NuiPalette(
@@ -68,6 +72,8 @@ data class NuiPalette(
             rowBackground = Color(0xFF262626),
             actionBackground = Color(0xFFF5F4EF),
             actionIcon = Color(0xFF1A1918),
+            voiceFieldBackground = Color(0xFF151514),
+            voiceFieldBorder = Color(0x24FFFFFF),
         )
     }
 }

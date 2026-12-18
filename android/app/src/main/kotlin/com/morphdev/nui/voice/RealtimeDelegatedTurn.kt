@@ -2,8 +2,10 @@ package com.morphdev.nui.voice
 
 import com.morphdev.nui.core.backends.openwebui.ChatMessage
 import com.morphdev.nui.core.backends.openwebui.OpenWebUIClient
+import com.morphdev.nui.core.backends.openwebui.SocketStatus
 import com.morphdev.nui.core.backends.openwebui.SocketTurnEvent
 import com.morphdev.nui.core.backends.openwebui.answerSocketAskUser
+import com.morphdev.nui.core.backends.openwebui.friendlyToolStatusText
 import com.morphdev.nui.core.backends.openwebui.resolveAskUser
 import com.morphdev.nui.core.backends.openwebui.resolveToolCall
 import com.morphdev.nui.core.backends.openwebui.startSocketTurn
@@ -72,13 +74,15 @@ class SocketRealtimeTurnTransport(
 }
 
 /** Runs the delegated chat turn and persists its assistant result. */
-fun interface RealtimeAssistantTurn {
+interface RealtimeAssistantTurn {
     suspend fun run(
         userMessage: ChatMessage,
         model: String,
         callId: String,
         inputItemId: String?,
         sink: RealtimeChatSink,
+        onStatus: (String) -> Unit = {},
+        onResult: (status: String, answer: String) -> Unit = { _, _ -> },
     ): Boolean
 }
 
@@ -99,6 +103,8 @@ class SocketRealtimeAssistantTurn(
         callId: String,
         inputItemId: String?,
         sink: RealtimeChatSink,
+        onStatus: (String) -> Unit,
+        onResult: (status: String, answer: String) -> Unit,
     ): Boolean {
         val assistantId = newAssistantId()
         val handle = try {
@@ -106,13 +112,15 @@ class SocketRealtimeAssistantTurn(
         } catch (failure: CancellationException) {
             throw failure
         } catch (failure: Exception) {
+            val answer = failure.message ?: "The chat turn failed."
             sink.delegatedAnswer(
                 callId = callId,
                 inputItemId = inputItemId,
                 status = "failed",
-                answer = failure.message ?: "The chat turn failed.",
+                answer = answer,
                 model = model,
             )
+            onResult("failed", answer)
             return true
         }
         val accumulator = DelegatedTurnAccumulator()
@@ -149,6 +157,12 @@ class SocketRealtimeAssistantTurn(
                             val approve = decisions?.approval(event.approval) ?: false
                             handle.resolveApproval(event.approval.callId, approve)
                         }
+                        is SocketTurnEvent.Status -> {
+                            if (!event.status.hidden) {
+                                onStatus(displayStatus(event.status))
+                            }
+                            accumulator.apply(event)
+                        }
                         else -> accumulator.apply(event)
                     }
                 }
@@ -170,13 +184,33 @@ class SocketRealtimeAssistantTurn(
         } finally {
             runCatching { handle.close() }
         }
+        val status = accumulator.status()
+        val answer = accumulator.answer()
         sink.delegatedAnswer(
             callId = callId,
             inputItemId = inputItemId,
-            status = accumulator.status(),
-            answer = accumulator.answer(),
+            status = status,
+            answer = answer,
             model = model,
         )
+        onResult(status, answer)
         return true
+    }
+
+    private fun displayStatus(status: SocketStatus): String {
+        var text = status.description
+        if (text.isBlank()) {
+            text = when {
+                status.queries.isNotEmpty() ->
+                    "Searching: " + status.queries.joinToString(", ")
+                !status.query.isNullOrBlank() -> "Searching: ${status.query}"
+                status.done -> "Finished"
+                else -> "Working…"
+            }
+        }
+        val count = status.count
+            ?: (if (status.urls.isEmpty()) status.itemCount else status.urls.size)
+            ?: 0
+        return friendlyToolStatusText(text.replace("{{count}}", count.toString()))
     }
 }

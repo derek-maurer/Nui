@@ -54,4 +54,17 @@ enum NuiMotion {
         guard response > 0 else { return .linear(duration: 0) }
         return .spring(response: response, dampingFraction: 1)
     }
+
+    /// Composer → dictation / voice mode morph ("Morphing Glass"). The card
+    /// stays anchored while its contents fold and unfold on this gentle
+    /// spring. Reduce Motion swaps the morph for a quick crossfade.
+    static func composerMorph(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.42, dampingFraction: 0.82)
+    }
+
+    /// The dot field's horizontal bloom when the voice dock opens.
+    static let voiceFieldBloom = Animation.spring(response: 0.42, dampingFraction: 0.8)
+
+    /// The status pill's delayed settle above the dot field.
+    static let voiceStatusSettle = Animation.spring(response: 0.34, dampingFraction: 0.86)
 }

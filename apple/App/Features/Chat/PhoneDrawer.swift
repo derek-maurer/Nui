@@ -459,7 +459,7 @@ struct ConversationDrawer: View {
                 .foregroundStyle(NuiColors.onAccent)
                 .padding(.horizontal, 18)
                 .frame(height: 46)
-                .background(NuiColors.accent, in: Capsule())
+                .modifier(DrawerChatGlassModifier())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("New chat")
@@ -523,6 +523,22 @@ struct DrawerRowStyle: ButtonStyle {
                     : Color.clear,
                 in: RoundedRectangle(cornerRadius: 14, style: .continuous)
             )
+    }
+}
+
+/// The drawer's floating Chat pill: accented Liquid Glass on iOS 26+, with the
+/// original teal capsule on earlier releases.
+private struct DrawerChatGlassModifier: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(
+                .regular.tint(NuiColors.accent).interactive(),
+                in: Capsule()
+            )
+        } else {
+            content.background(NuiColors.accent, in: Capsule())
+        }
     }
 }
 

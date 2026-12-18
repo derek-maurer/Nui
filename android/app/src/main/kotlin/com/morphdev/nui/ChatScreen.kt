@@ -7,12 +7,23 @@ import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -92,20 +103,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
@@ -157,9 +173,15 @@ import com.morphdev.nui.core.backends.hermesgateway.HermesGatewayPendingDecision
 import com.morphdev.nui.core.backends.openwebui.ChatAttachment
 import com.morphdev.nui.core.voice.StandardVoiceAdapter
 import com.morphdev.nui.core.voice.StandardVoiceStatus
+import com.morphdev.nui.ui.DotMatrixScope
 import com.morphdev.nui.ui.LocalNuiColors
 import com.morphdev.nui.ui.LocalNuiToast
+import com.morphdev.nui.ui.NuiFieldBloomSpec
+import com.morphdev.nui.ui.nuiGlass
+import com.morphdev.nui.ui.nuiMorphSizeSpec
+import com.morphdev.nui.ui.nuiMorphSpec
 import com.morphdev.nui.ui.rememberBounceState
+import com.morphdev.nui.ui.rememberReduceMotion
 import com.morphdev.nui.ui.iosVerticalBounce
 import com.morphdev.nui.ui.NuiHairline
 import com.morphdev.nui.ui.NuiRadius
@@ -537,6 +559,10 @@ private fun ChatBody(
     val colors = LocalNuiColors.current
     val density = LocalDensity.current
     var composerHeight by remember { mutableIntStateOf(0) }
+    var transcriptViewportHeight by remember { mutableIntStateOf(0) }
+    var lastAssistantHeight by remember { mutableIntStateOf(0) }
+    var anchoredUserMessageId by remember { mutableStateOf<String?>(null) }
+    var handledChatScrollSequence by remember { mutableStateOf<Int?>(null) }
     val listState = rememberLazyListState()
     val cardCount = listOfNotNull(
         model.pendingAskUser,
@@ -555,7 +581,33 @@ private fun ChatBody(
         if (model.supportsWorkspace && model.folders.isEmpty()) model.loadFolders()
     }
 
-    LaunchedEffect(model.messages.size, model.isStreaming) {
+    LaunchedEffect(
+        model.messages.size,
+        model.isStreaming,
+        model.chatScrollRequest?.sequence,
+    ) {
+        val request = model.chatScrollRequest
+        val lastUser = model.messages.lastOrNull { it.role == "user" }
+        if (request != null && lastUser?.id == request.messageId) {
+            anchoredUserMessageId = request.messageId
+            if (handledChatScrollSequence != request.sequence) {
+                handledChatScrollSequence = request.sequence
+                val index = model.messages.indexOfFirst { it.id == request.messageId }
+                if (index >= 0) {
+                    withFrameNanos { }
+                    runCatching { listState.animateScrollToItem(index) }
+                }
+            }
+            return@LaunchedEffect
+        }
+        val parked = anchoredUserMessageId?.let { id ->
+            lastUser?.id == id && model.messages.any { it.id == id }
+        } == true
+        if (parked) {
+            // Keep the spoken turn anchored at the top while its answer grows.
+            return@LaunchedEffect
+        }
+        anchoredUserMessageId = null
         val count = model.messages.size + cardCount
         if (count > 0) {
             listState.animateScrollToItem(count - 1)
@@ -591,6 +643,7 @@ private fun ChatBody(
                         modifier = Modifier
                             .fillMaxSize()
                             .clipToBounds()
+                            .onSizeChanged { transcriptViewportHeight = it.height }
                             .iosVerticalBounce(bounce, listState),
                         overscrollEffect = null,
                         contentPadding = PaddingValues(
@@ -602,31 +655,48 @@ private fun ChatBody(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(model.messages, key = { it.id }) { message ->
-                            MessageRow(
-                                message = message,
-                                isSpeaking = voice.isSpeaking,
-                                onRead = { voice.toggleSpeak(message.content) },
-                                onRetry = if (message.id == lastAssistantId) {
-                                    { retryPickerOpen = true }
-                                } else {
-                                    null
-                                },
-                                onInfo = { infoMessage = message },
-                                onAttachment = if (
-                                    message.attachments.isNotEmpty() ||
-                                    message.files.isNotEmpty()
-                                ) {
-                                    { attachment ->
-                                        viewingAttachment =
-                                            attachment.name to attachment.id
-                                    }
-                                } else {
-                                    null
-                                },
-                                loadAttachment = { fileId ->
-                                    model.fetchAttachmentBytes(fileId)
-                                },
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onSizeChanged {
+                                        if (message.id == lastAssistantId) {
+                                            lastAssistantHeight = it.height
+                                        }
+                                    },
+                            ) {
+                                MessageRow(
+                                    message = message,
+                                    isSpeaking = voice.isSpeaking &&
+                                        voice.speakingMessageId == message.id,
+                                    onRead = {
+                                        voice.toggleSpeak(
+                                            message.content,
+                                            message.id,
+                                            readAloudTitle(message.content),
+                                        )
+                                    },
+                                    onRetry = if (message.id == lastAssistantId) {
+                                        { retryPickerOpen = true }
+                                    } else {
+                                        null
+                                    },
+                                    onInfo = { infoMessage = message },
+                                    onAttachment = if (
+                                        message.attachments.isNotEmpty() ||
+                                        message.files.isNotEmpty()
+                                    ) {
+                                        { attachment ->
+                                            viewingAttachment =
+                                                attachment.name to attachment.id
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    loadAttachment = { fileId ->
+                                        model.fetchAttachmentBytes(fileId)
+                                    },
+                                )
+                            }
                         }
                         model.pendingAskUser?.let { prompt ->
                             item {
@@ -659,6 +729,24 @@ private fun ChatBody(
                                 )
                             }
                         }
+                        val parked = anchoredUserMessageId != null &&
+                            model.messages.lastOrNull { it.role == "user" }?.id ==
+                            anchoredUserMessageId
+                        if (parked && transcriptViewportHeight > 0) {
+                            val viewportDp = with(density) {
+                                transcriptViewportHeight.toDp()
+                            }
+                            val composerDp = with(density) { composerHeight.toDp() }
+                            val assistantDp = with(density) {
+                                lastAssistantHeight.toDp()
+                            }
+                            val spacer = (
+                                viewportDp - composerDp - assistantDp - 24.dp
+                                ).coerceAtLeast(0.dp)
+                            item(key = "voice-turn-spacer") {
+                                Spacer(Modifier.height(spacer))
+                            }
+                        }
                     }
                 }
 
@@ -667,20 +755,68 @@ private fun ChatBody(
                     onDockHeight = { composerHeight = it },
                     bottomOffset = composerHeight,
                 )
+
+                if (voice.isSpeaking) {
+                    ReadAloudBanner(
+                        voice = voice,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 4.dp),
+                    )
+                }
             }
         }
 
-        if (model.isRealtimeDockVisible) {
-            // RealtimeDockHost renders the floating dock at the bottom.
-        } else if (model.isHandsFreeVisible) {
-            VoiceDockOverlay(
-                model = model,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { composerHeight = it.height },
-            )
-        } else {
+        VoiceDockOverlay(
+            model = model,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .onSizeChanged { size ->
+                    if (model.isHandsFreeVisible &&
+                        !model.isRealtimeDockVisible &&
+                        size.height > 0
+                    ) {
+                        composerHeight = size.height
+                    }
+                },
+        )
+
+        val reduceMotion = rememberReduceMotion()
+        AnimatedVisibility(
+            visible = !model.isVoiceDockVisible,
+            enter = if (reduceMotion) {
+                fadeIn(tween(120))
+            } else {
+                fadeIn(tween(220)) +
+                    scaleIn(
+                        animationSpec = tween(240),
+                        initialScale = 0.94f,
+                        transformOrigin = TransformOrigin(0.5f, 1f),
+                    ) +
+                    slideInVertically(
+                        animationSpec = tween(320),
+                        initialOffsetY = { with(density) { 14.dp.roundToPx() } },
+                    )
+            },
+            exit = if (reduceMotion) {
+                fadeOut(tween(120))
+            } else {
+                fadeOut(tween(180)) +
+                    scaleOut(
+                        animationSpec = tween(200),
+                        targetScale = 0.94f,
+                        transformOrigin = TransformOrigin(0.5f, 1f),
+                    ) +
+                    slideOutVertically(
+                        animationSpec = tween(220),
+                        targetOffsetY = { with(density) { 14.dp.roundToPx() } },
+                    )
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(),
+        ) {
             ChatComposerBar(
                 model = model,
                 voice = voice,
@@ -688,6 +824,7 @@ private fun ChatBody(
                 onPickPhotos = onPickPhotos,
                 onStartDictation = onStartDictation,
                 onHandsFree = {
+                    voice.stopSpeaking()
                     focusManager.clearFocus()
                     keyboard?.hide()
                     onHandsFree()
@@ -697,7 +834,6 @@ private fun ChatBody(
                     keyboard?.hide()
                 },
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .onSizeChanged { composerHeight = it.height },
             )
@@ -946,6 +1082,32 @@ private fun ChatComposerBar(
     } else {
         stringResource(R.string.nui_tools_on_count, model.selectedToolIds.size)
     }
+    val reduceMotion = rememberReduceMotion()
+    val textFieldAlpha by animateFloatAsState(
+        targetValue = if (voice.barActive) 0f else 1f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 120 else 160),
+        label = "composerTextAlpha",
+    )
+    val morph = updateTransition(
+        targetState = voice.barActive,
+        label = "dictationMorph",
+    )
+    val controlsAlpha by morph.animateFloat(
+        transitionSpec = { nuiMorphSpec(reduceMotion) },
+        label = "composerControlsAlpha",
+    ) { if (it) 0f else 1f }
+    val controlsScale by morph.animateFloat(
+        transitionSpec = { nuiMorphSpec(reduceMotion) },
+        label = "composerControlsScale",
+    ) { if (it) 0.94f else 1f }
+    val barAlpha by morph.animateFloat(
+        transitionSpec = { nuiMorphSpec(reduceMotion) },
+        label = "dictationBarAlpha",
+    ) { if (it) 1f else 0f }
+    val barScaleX by morph.animateFloat(
+        transitionSpec = { nuiMorphSpec(reduceMotion) },
+        label = "dictationBarScaleX",
+    ) { if (it) 1f else 0.35f }
 
     LaunchedEffect(voice.barActive) {
         if (voice.barActive) {
@@ -1012,11 +1174,15 @@ private fun ChatComposerBar(
             )
         }
 
-        Surface(
-            color = colors.surface,
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(NuiHairline, colors.border),
-            modifier = Modifier.fillMaxWidth(),
+        val composerShape = RoundedCornerShape(22.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .nuiGlass(composerShape, shadowElevation = 12.dp)
+                .animateContentSize(
+                    animationSpec = nuiMorphSizeSpec(reduceMotion),
+                    alignment = Alignment.BottomCenter,
+                ),
         ) {
             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 if (model.pendingAttachments.isNotEmpty()) {
@@ -1060,9 +1226,17 @@ private fun ChatComposerBar(
                                     !event.isAltPressed &&
                                     pasteHandler.pasteAttachments()
                             }
+                            .graphicsLayer {
+                                alpha = textFieldAlpha
+                                translationY = if (voice.barActive && !reduceMotion) {
+                                    -8.dp.toPx() * (1f - textFieldAlpha)
+                                } else {
+                                    0f
+                                }
+                            }
                             .then(
                                 if (voice.barActive) {
-                                    Modifier.height(0.dp).alpha(0f)
+                                    Modifier.height(0.dp)
                                 } else {
                                     Modifier
                                         .heightIn(min = 26.dp)
@@ -1083,39 +1257,24 @@ private fun ChatComposerBar(
                     )
                 }
 
-                if (voice.barActive) {
-                    DictationBar(
-                        partialText = voice.partialText,
-                        levels = voice.levels,
-                        onCancel = {
-                            voice.cancelDictationBar()
-                            focusRequester.requestFocus()
-                        },
-                        onStop = {
-                            scope.launch {
-                                val spoken = voice.finishDictationBar()
-                                insertDictation(spoken)
-                                focusRequester.requestFocus()
-                            }
-                        },
-                        onSend = {
-                            scope.launch {
-                                val spoken = voice.finishDictationBar()
-                                val joined = joinDictation(model.composerText, spoken)
-                                model.composerText = ""
-                                focusRequester.requestFocus()
-                                onSend()
-                                model.send(joined)
-                            }
-                        },
-                    )
-                } else {
-                    Spacer(Modifier.height(8.dp))
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    if (!voice.barActive || controlsAlpha > 0.001f) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    alpha = controlsAlpha
+                                    scaleX = controlsScale
+                                    scaleY = controlsScale
+                                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                                },
+                        ) {
+                            Spacer(Modifier.height(8.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                         Box {
                             ComposerIconButton(
                                 icon = Icons.Rounded.Add,
@@ -1349,6 +1508,45 @@ private fun ChatComposerBar(
                                 )
                             }
                         }
+                            }
+                        }
+                    }
+                    if (voice.barActive || barAlpha > 0.001f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    alpha = barAlpha
+                                    scaleX = barScaleX
+                                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                                },
+                        ) {
+                            DictationBar(
+                                partialText = voice.partialText,
+                                levels = voice.levels,
+                                onCancel = {
+                                    voice.cancelDictationBar()
+                                    focusRequester.requestFocus()
+                                },
+                                onStop = {
+                                    scope.launch {
+                                        val spoken = voice.finishDictationBar()
+                                        insertDictation(spoken)
+                                        focusRequester.requestFocus()
+                                    }
+                                },
+                                onSend = {
+                                    scope.launch {
+                                        val spoken = voice.finishDictationBar()
+                                        val joined = joinDictation(model.composerText, spoken)
+                                        model.composerText = ""
+                                        focusRequester.requestFocus()
+                                        onSend()
+                                        model.send(joined)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -1412,6 +1610,7 @@ private fun DictationBar(
     onSend: () -> Unit,
 ) {
     val colors = LocalNuiColors.current
+    val level = levels.lastOrNull() ?: 0f
     Column(modifier = Modifier.padding(top = 8.dp)) {
         if (partialText.isNotBlank()) {
             Text(
@@ -1426,7 +1625,9 @@ private fun DictationBar(
             Spacer(Modifier.height(6.dp))
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -1435,11 +1636,13 @@ private fun DictationBar(
                 contentDescription = stringResource(R.string.nui_cancel_dictation),
                 onClick = onCancel,
             )
-            DictationWaveform(
-                levels = levels,
+            DotMatrixScope(
+                youLevel = level,
+                agentLevel = level * 0.85f,
+                useAgentPalette = false,
                 modifier = Modifier
                     .weight(1f)
-                    .height(30.dp),
+                    .height(48.dp),
             )
             ComposerIconButton(
                 icon = Icons.Rounded.Stop,
@@ -1457,39 +1660,18 @@ private fun DictationBar(
     }
 }
 
-@Composable
-private fun DictationWaveform(levels: List<Float>, modifier: Modifier = Modifier) {
-    val color = LocalNuiColors.current.textMuted
-    Canvas(modifier = modifier) {
-        if (levels.isEmpty()) {
-            drawRoundRect(
-                color = color.copy(alpha = 0.35f),
-                topLeft = Offset(0f, (size.height - 2f) / 2f),
-                size = Size(size.width, 2f),
-                cornerRadius = CornerRadius(1f, 1f),
-            )
-            return@Canvas
-        }
-        val count = maxOf(16, (size.width / 11f).toInt())
-        val samples = levels.takeLast(count)
-        val padding = count - samples.size
-        val step = size.width / count
-        val barWidth = 4f
-        for (index in 0 until count) {
-            val level = if (index < padding) 0.14f else samples[index - padding]
-            val height = maxOf(4f, size.height * (0.14f + 0.86f * level))
-            drawRoundRect(
-                color = color.copy(alpha = 0.55f),
-                topLeft = Offset(
-                    index * step + (step - barWidth) / 2f,
-                    (size.height - height) / 2f,
-                ),
-                size = Size(barWidth, height),
-                cornerRadius = CornerRadius(2f, 2f),
-            )
-        }
-    }
-}
+private data class StandardVoiceDockSnapshot(
+    val demo: Boolean,
+    val status: StandardVoiceStatus,
+    val muted: Boolean,
+    val level: Float,
+    val failedMessage: String?,
+    val paused: Boolean,
+    val speaking: Boolean,
+    val listening: Boolean,
+    val caption: String?,
+    val statusText: String,
+)
 
 @Composable
 private fun VoiceDockOverlay(
@@ -1498,25 +1680,55 @@ private fun VoiceDockOverlay(
 ) {
     val demo = model.voiceDemoMode?.startsWith("standard") == true
     val handsFree = model.handsFree
-    if (!demo && handsFree == null) return
-    val status = if (demo) model.voiceDemoStatus else handsFree!!.status
-    if (status == StandardVoiceStatus.Off) return
-    val muted = if (demo) model.voiceDemoMuted else handsFree!!.isMuted
-    val level = if (demo) model.voiceDemoLevel else handsFree!!.level
-    val failed = status as? StandardVoiceStatus.Failed
-    val paused = status == StandardVoiceStatus.Paused
-    val speaking = status == StandardVoiceStatus.Speaking
-    val listening = status == StandardVoiceStatus.Listening && !muted
-    val caption = when {
-        failed != null -> failed.message
-        speaking -> "Tap the voice pill to interrupt"
-        paused -> "Tap the mic to resume."
-        else -> null
+    val visible = model.isHandsFreeVisible && !model.isRealtimeDockVisible
+    val current = if (demo || handsFree != null) {
+        val status = if (demo) model.voiceDemoStatus else handsFree!!.status
+        if (status == StandardVoiceStatus.Off) {
+            null
+        } else {
+            val muted = if (demo) model.voiceDemoMuted else handsFree!!.isMuted
+            val level = if (demo) model.voiceDemoLevel else handsFree!!.level
+            val failed = status as? StandardVoiceStatus.Failed
+            val paused = status == StandardVoiceStatus.Paused
+            val speaking = status == StandardVoiceStatus.Speaking
+            StandardVoiceDockSnapshot(
+                demo = demo,
+                status = status,
+                muted = muted,
+                level = level,
+                failedMessage = failed?.message,
+                paused = paused,
+                speaking = speaking,
+                listening = status == StandardVoiceStatus.Listening && !muted,
+                caption = when {
+                    failed != null -> failed.message
+                    speaking -> "Tap the field to interrupt"
+                    paused -> "Tap the mic to resume."
+                    else -> null
+                },
+                statusText = when {
+                    muted && (speaking || status == StandardVoiceStatus.Thinking) ->
+                        "Mic muted · replying"
+                    muted -> "Mic muted"
+                    else -> voiceStatusLabel(status)
+                },
+            )
+        }
+    } else {
+        null
     }
+    var lastSnapshot by remember { mutableStateOf(current) }
+    SideEffect {
+        if (current != null) lastSnapshot = current
+    }
+    val snapshot = if (visible) current else lastSnapshot
+    val reduceMotion = rememberReduceMotion()
+    val density = LocalDensity.current
 
     var heardTurn by remember { mutableStateOf(false) }
     var wasListening by remember { mutableStateOf(false) }
-    LaunchedEffect(status) {
+    LaunchedEffect(current?.status, demo) {
+        val status = current?.status ?: return@LaunchedEffect
         if (demo) return@LaunchedEffect
         if (status == StandardVoiceStatus.Thinking || status == StandardVoiceStatus.Speaking) {
             heardTurn = true
@@ -1527,39 +1739,61 @@ private fun VoiceDockOverlay(
         wasListening = status == StandardVoiceStatus.Listening
     }
 
-    VoiceDock(
-        status = when {
-            muted && (speaking || status == StandardVoiceStatus.Thinking) ->
-                "Mic muted · replying"
-            muted -> "Mic muted"
-            else -> voiceStatusLabel(status)
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reduceMotion) {
+            fadeIn(tween(120))
+        } else {
+            fadeIn(tween(180)) + slideInVertically(
+                animationSpec = tween(320),
+                initialOffsetY = { with(density) { 8.dp.roundToPx() } },
+            )
         },
-        caption = caption,
-        muted = muted,
-        level = level,
-        listening = listening,
-        speaking = speaking,
-        error = failed?.message,
-        onMute = {
-            if (demo) {
-                if (paused) model.resumeVoiceDemo() else model.toggleVoiceDemoMute()
-            } else if (paused) {
-                model.resumeHandsFree()
-            } else {
-                model.toggleHandsFreeMute()
-            }
-        },
-        onInterrupt = {
-            if (demo) model.interruptVoiceDemo() else model.interruptHandsFree()
-        },
-        onRetry = {
-            if (demo) model.retryVoiceDemo() else model.retryHandsFree()
-        },
-        onStop = {
-            if (demo) model.stopVoiceDemo() else model.stopHandsFree()
+        exit = if (reduceMotion) {
+            fadeOut(tween(120))
+        } else {
+            fadeOut(tween(180)) + slideOutVertically(
+                animationSpec = tween(220),
+                targetOffsetY = { with(density) { 8.dp.roundToPx() } },
+            )
         },
         modifier = modifier,
-    )
+    ) {
+        snapshot?.let { state ->
+            VoiceDock(
+                status = state.statusText,
+                caption = state.caption,
+                muted = state.muted,
+                level = state.level,
+                listening = state.listening,
+                speaking = state.speaking,
+                error = state.failedMessage,
+                onMute = {
+                    if (state.demo) {
+                        if (state.paused) {
+                            model.resumeVoiceDemo()
+                        } else {
+                            model.toggleVoiceDemoMute()
+                        }
+                    } else if (state.paused) {
+                        model.resumeHandsFree()
+                    } else {
+                        model.toggleHandsFreeMute()
+                    }
+                },
+                onInterrupt = {
+                    if (state.demo) model.interruptVoiceDemo() else model.interruptHandsFree()
+                },
+                onRetry = {
+                    if (state.demo) model.retryVoiceDemo() else model.retryHandsFree()
+                },
+                onStop = {
+                    if (state.demo) model.stopVoiceDemo() else model.stopHandsFree()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 @Composable
@@ -1580,6 +1814,56 @@ internal fun VoiceDock(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalNuiColors.current
+    val reduceMotion = rememberReduceMotion()
+    var fieldRevealed by remember { mutableStateOf(false) }
+    var statusRevealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (reduceMotion) {
+            fieldRevealed = true
+            statusRevealed = true
+            return@LaunchedEffect
+        }
+        withFrameNanos { }
+        fieldRevealed = true
+        delay(70)
+        statusRevealed = true
+    }
+    val fieldShown = reduceMotion || fieldRevealed
+    val statusShown = reduceMotion || statusRevealed
+    val dockAlpha by animateFloatAsState(
+        targetValue = if (fieldShown) 1f else 0f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 120 else 180),
+        label = "voiceDockAlpha",
+    )
+    val dockOffset by animateDpAsState(
+        targetValue = if (fieldShown) 0.dp else 8.dp,
+        animationSpec = if (reduceMotion) {
+            tween(0)
+        } else {
+            spring(dampingRatio = 0.86f, stiffness = 320f)
+        },
+        label = "voiceDockOffset",
+    )
+    val fieldScale by animateFloatAsState(
+        targetValue = if (fieldShown) 1f else 0.42f,
+        animationSpec = if (reduceMotion) tween(0) else NuiFieldBloomSpec,
+        label = "voiceFieldBloom",
+    )
+    val statusAlpha by animateFloatAsState(
+        targetValue = if (statusShown) 1f else 0f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 120 else 240),
+        label = "voiceStatusAlpha",
+    )
+    val statusOffset by animateDpAsState(
+        targetValue = if (statusShown) 0.dp else 10.dp,
+        animationSpec = if (reduceMotion) {
+            tween(0)
+        } else {
+            spring(dampingRatio = 0.86f, stiffness = 320f)
+        },
+        label = "voiceStatusOffset",
+    )
+
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val tight = maxWidth < 320.dp
         val compact = maxWidth < 380.dp
@@ -1588,24 +1872,40 @@ internal fun VoiceDock(
             compact -> 44.dp
             else -> 50.dp
         }
-        val gap = if (tight) 6.dp else 8.dp
+        val fieldGap = if (tight) 4.dp else 6.dp
         val iconSize = when {
             tight -> 18.dp
             compact -> 20.dp
             else -> 22.dp
         }
-        val pillMinWidth = when {
-            tight -> 48.dp
-            compact -> 60.dp
-            else -> 72.dp
+        val fieldHeight = circleSize + 14.dp
+        val showStop = speaking || onStopTurn != null
+        val trailingButtons = if (showStop) 2 else 1
+        val leadingClear = 8.dp + circleSize
+        val trailingClear = 8.dp + circleSize * trailingButtons +
+            fieldGap * (trailingButtons - 1)
+        val rawLevel = level.coerceIn(0f, 1f)
+        val youRaw = when {
+            error != null || muted -> 0f
+            speaking -> 0.04f
+            listening -> maxOf(rawLevel, 0.05f)
+            else -> 0.16f
         }
-        val barHeight = when {
-            tight -> 18.dp
-            compact -> 21.dp
-            else -> 24.dp
+        val agentRaw = when {
+            error != null || muted -> 0f
+            speaking -> maxOf(rawLevel, 0.34f)
+            listening -> 0.04f
+            else -> 0.16f
         }
 
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = dockAlpha
+                    translationY = dockOffset.toPx()
+                },
+        ) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -1633,6 +1933,10 @@ internal fun VoiceDock(
                     color = colors.surface.copy(alpha = 0.9f),
                     shape = CircleShape,
                     border = BorderStroke(NuiHairline, colors.border),
+                    modifier = Modifier.graphicsLayer {
+                        alpha = statusAlpha
+                        translationY = statusOffset.toPx()
+                    },
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -1663,96 +1967,158 @@ internal fun VoiceDock(
                     }
                 }
 
-                caption?.let {
-                    Text(
-                        it,
-                        fontSize = 12.sp,
-                        color = if (error != null) colors.danger else colors.textFaint,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        modifier = Modifier.testTag("voice.caption"),
-                    )
+                if (!speaking) {
+                    caption?.let {
+                        Text(
+                            it,
+                            fontSize = 12.sp,
+                            color = if (error != null) colors.danger else colors.textFaint,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            modifier = Modifier.testTag("voice.caption"),
+                        )
+                    }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(fieldHeight)
+                        .graphicsLayer {
+                            scaleX = fieldScale
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                        }
+                        .shadow(
+                            elevation = 12.dp,
+                            shape = CircleShape,
+                            ambientColor = Color.Black.copy(alpha = 0.30f),
+                            spotColor = Color.Black.copy(alpha = 0.34f),
+                        )
+                        .clip(CircleShape)
+                        .background(colors.voiceFieldBackground)
+                        .border(0.75.dp, colors.voiceFieldBorder, CircleShape),
                 ) {
-                    if (error != null) {
-                        DockCircleButton(
-                            icon = Icons.Rounded.Refresh,
-                            label = "Retry voice mode",
-                            tag = "voice.retry",
-                            size = circleSize,
-                            iconSize = iconSize,
-                            background = colors.accent.copy(alpha = 0.18f),
-                            border = colors.accent.copy(alpha = 0.4f),
-                            tint = colors.accent,
-                            onClick = onRetry,
-                        )
-                    } else {
-                        DockCircleButton(
-                            icon = if (muted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                            label = if (muted) "Unmute microphone" else "Mute microphone",
-                            tag = "voice.mute",
-                            size = circleSize,
-                            iconSize = iconSize,
-                            background = if (muted) {
-                                colors.accent.copy(alpha = 0.2f)
-                            } else {
-                                colors.surface.copy(alpha = 0.94f)
-                            },
-                            border = if (muted) {
-                                colors.accent.copy(alpha = 0.45f)
-                            } else {
-                                colors.border
-                            },
-                            tint = if (muted) colors.accent else colors.text,
-                            onClick = onMute,
-                        )
-                        Spacer(Modifier.width(gap))
-                        WaveformPill(
-                            listening = listening,
-                            speaking = speaking,
-                            muted = muted,
-                            level = level,
-                            height = circleSize,
-                            barHeight = barHeight,
-                            minWidth = pillMinWidth,
-                            onInterrupt = onInterrupt,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
-                    Spacer(Modifier.width(gap))
-
-                    onStopTurn?.let { stopTurn ->
-                        DockCircleButton(
-                            icon = Icons.Rounded.Stop,
-                            label = "Stop the assistant's pending turn",
-                            tag = "voice.stopTurn",
-                            size = circleSize,
-                            iconSize = iconSize,
-                            background = colors.surface.copy(alpha = 0.94f),
-                            border = colors.border,
-                            tint = colors.text,
-                            onClick = stopTurn,
-                        )
-                        Spacer(Modifier.width(gap))
-                    }
-
-                    DockCircleButton(
-                        icon = Icons.Rounded.Close,
-                        label = stringResource(R.string.nui_end_hands_free),
-                        tag = "voice.end",
-                        size = circleSize,
-                        iconSize = iconSize,
-                        background = colors.danger.copy(alpha = 0.18f),
-                        border = colors.danger.copy(alpha = 0.4f),
-                        tint = colors.danger,
-                        onClick = onStop,
+                    DotMatrixScope(
+                        youLevel = youRaw,
+                        agentLevel = agentRaw,
+                        useAgentPalette = true,
+                        active = error == null,
+                        leadingInset = leadingClear,
+                        trailingInset = trailingClear,
+                        modifier = Modifier.matchParentSize(),
                     )
+
+                    val interruptModifier = if (error == null) {
+                        Modifier
+                            .clickable(enabled = speaking) { onInterrupt() }
+                            .semantics {
+                                contentDescription = if (speaking) {
+                                    "Interrupt the assistant"
+                                } else {
+                                    "Voice input"
+                                }
+                            }
+                            .testTag("voice.interrupt")
+                    } else {
+                        Modifier
+                    }
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .then(interruptModifier),
+                    )
+
+                    if (speaking) {
+                        caption?.takeIf { it.isNotBlank() }?.let {
+                            Text(
+                                it,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.text.copy(alpha = 0.46f),
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 4.dp)
+                                    .testTag("voice.caption"),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(fieldGap),
+                    ) {
+                        if (error != null) {
+                            DockCircleButton(
+                                icon = Icons.Rounded.Refresh,
+                                label = "Retry voice mode",
+                                tag = "voice.retry",
+                                size = circleSize,
+                                iconSize = iconSize,
+                                background = colors.accent.copy(alpha = 0.18f),
+                                border = colors.accent.copy(alpha = 0.4f),
+                                tint = colors.accent,
+                                onClick = onRetry,
+                            )
+                        } else {
+                            DockCircleButton(
+                                icon = if (muted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                                label = if (muted) "Unmute microphone" else "Mute microphone",
+                                tag = "voice.mute",
+                                size = circleSize,
+                                iconSize = iconSize,
+                                background = if (muted) {
+                                    colors.accent.copy(alpha = 0.2f)
+                                } else {
+                                    colors.surface.copy(alpha = 0.82f)
+                                },
+                                border = if (muted) {
+                                    colors.accent.copy(alpha = 0.45f)
+                                } else {
+                                    colors.border
+                                },
+                                tint = if (muted) colors.accent else colors.text,
+                                onClick = onMute,
+                            )
+                        }
+
+                        Spacer(Modifier.weight(1f))
+
+                        if (showStop) {
+                            DockCircleButton(
+                                icon = Icons.Rounded.Stop,
+                                label = if (speaking) {
+                                    "Stop speaking"
+                                } else {
+                                    "Stop the assistant's pending turn"
+                                },
+                                tag = "voice.stopTurn",
+                                size = circleSize,
+                                iconSize = iconSize,
+                                background = colors.surface.copy(alpha = 0.82f),
+                                border = colors.border,
+                                tint = colors.text,
+                                onClick = {
+                                    if (speaking) onInterrupt() else onStopTurn?.invoke()
+                                },
+                            )
+                        }
+
+                        DockCircleButton(
+                            icon = Icons.Rounded.Close,
+                            label = stringResource(R.string.nui_end_hands_free),
+                            tag = "voice.end",
+                            size = circleSize,
+                            iconSize = iconSize,
+                            background = colors.danger.copy(alpha = 0.18f),
+                            border = colors.danger.copy(alpha = 0.4f),
+                            tint = colors.danger,
+                            onClick = onStop,
+                        )
+                    }
                 }
             }
         }
@@ -1909,6 +2275,19 @@ private fun voiceStatusLabel(status: StandardVoiceStatus): String = when (status
     StandardVoiceStatus.Paused -> "Tap the mic to resume"
     StandardVoiceStatus.WaitingForDecision -> "Waiting for your decision"
     is StandardVoiceStatus.Failed -> "Something went wrong"
+}
+
+private fun readAloudTitle(content: String): String {
+    val line = content.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() }
+        ?: "Reading aloud"
+    val cleaned = line
+        .replace("**", "")
+        .replace("__", "")
+        .replace("#", "")
+        .trim()
+    return (cleaned.ifEmpty { "Reading aloud" }).take(90)
 }
 
 private fun joinDictation(base: String, spoken: String): String {

@@ -186,7 +186,7 @@ final class SocketIOCodecTests: XCTestCase {
         XCTAssertTrue(result.terminal)
     }
 
-    func testCompletesOnOpenAIChoiceFinishReason() {
+    func testProviderFinishReasonIsNotTerminalWithoutDoneFrame() {
         let object: JSONObject = [
             "data": .object([
                 "type": .string("chat:completion"),
@@ -205,8 +205,22 @@ final class SocketIOCodecTests: XCTestCase {
             ackID: nil,
             messageID: "assistant-1"
         )
-        XCTAssertEqual(result.events, [.text("Hello"), .completed])
-        XCTAssertTrue(result.terminal)
+        XCTAssertEqual(result.events, [.text("Hello")])
+        XCTAssertFalse(result.terminal)
+
+        let done: JSONObject = [
+            "data": .object([
+                "type": .string("chat:completion"),
+                "data": .object(["done": .bool(true)]),
+            ]),
+        ]
+        let completed = OpenWebUIClient.reduceSocketEvent(
+            object: done,
+            ackID: nil,
+            messageID: "assistant-1"
+        )
+        XCTAssertEqual(completed.events, [.completed])
+        XCTAssertTrue(completed.terminal)
     }
 
     func testToolTurnIgnoresProviderFinishReasonUntilDone() {
@@ -449,7 +463,7 @@ final class SocketIOCodecTests: XCTestCase {
         XCTAssertTrue(reducer.sawToolCall)
     }
 
-    func testCompletesWhenOnlyChoiceFinishReasonArrives() {
+    func testChoiceFinishReasonWithoutDoneKeepsTurnOpenForToolContinuation() {
         let object: JSONObject = [
             "data": .object([
                 "type": .string("chat:completion"),
@@ -468,8 +482,8 @@ final class SocketIOCodecTests: XCTestCase {
             ackID: nil,
             messageID: "assistant-1"
         )
-        XCTAssertEqual(result.events, [.completed])
-        XCTAssertTrue(result.terminal)
+        XCTAssertEqual(result.events, [])
+        XCTAssertFalse(result.terminal)
     }
 
     func testReducesLegacyAskUserWithAckID() {

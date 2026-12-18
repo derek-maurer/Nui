@@ -42,8 +42,22 @@ interface SpeechDictation {
     fun destroy()
 }
 
+data class SpeechPlaybackState(
+    val isPreparing: Boolean = false,
+    val isPaused: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+)
+
 interface SpeechPlayback {
+    val isServerBacked: Boolean get() = false
+    val supportsPause: Boolean get() = false
+    val supportsSeek: Boolean get() = false
+    fun setStateListener(listener: ((SpeechPlaybackState) -> Unit)?) {}
     fun speak(text: String, onDone: () -> Unit)
+    fun pause() {}
+    fun resume() {}
+    fun seekBy(deltaMs: Long) {}
     fun stop()
     fun destroy()
 }

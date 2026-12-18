@@ -124,6 +124,10 @@ class AndroidAudioPlayback : AudioPlayback {
         track?.let {
             runCatching { it.pause() }
             runCatching { it.flush() }
+            // The player thread keeps its AudioTrack alive for the next
+            // response, so resume it after the flush; otherwise subsequent
+            // audio writes into a paused track.
+            if (running.get()) runCatching { it.play() }
         }
         rendered.set(audioEndMs.coerceAtLeast(0) * 24)
     }

@@ -15,6 +15,10 @@ enum NuiMessageStatusKey {
     static let history = "nuiStatusHistory"
 }
 
+enum NuiRealtimeTranscriptKey {
+    static let marker = "nuiRealtimeTranscript"
+}
+
 struct QueuedChatMessage: Equatable {
     var id: String
     var content: String
@@ -30,6 +34,14 @@ struct ChatSendFlight: Equatable {
     let messageID: String
     let sourceFrame: CGRect
     let hasSource: Bool
+    let sentAt: Date
+}
+
+/// A request to top-park the transcript on a user message added outside the
+/// composer send path (Realtime voice transcripts).
+struct ChatScrollRequest: Equatable {
+    let sequence: Int
+    let messageID: String
     let sentAt: Date
 }
 
@@ -132,6 +144,9 @@ final class AppModel {
     /// new row is on screen. Cleared when the flight lands.
     private(set) var sendFlight: ChatSendFlight?
     @ObservationIgnored private var sendFlightSequence = 0
+    /// One-shot top-park request for a user bubble added by voice mode.
+    private(set) var chatScrollRequest: ChatScrollRequest?
+    @ObservationIgnored private var chatScrollSequence = 0
     private(set) var errorMessage: String?
     private(set) var activeConversationID: String?
     /// Bumped by `startNewChat()` so the composer can re-request focus even
@@ -1081,6 +1096,12 @@ final class AppModel {
     private(set) var realtimeController: RealtimeCallController?
     var realtimeMinimized = false
     private var realtimeAssistantMessageIDs: [String: String] = [:]
+    private var realtimeUserTranscriptMessageID: String?
+    private var realtimePendingSpeech: [String: String] = [:]
+    @ObservationIgnored private var realtimeConversationID: String?
+    @ObservationIgnored private var realtimeDelegatedSocket: OpenWebUISocketClient?
+    @ObservationIgnored private var realtimeDelegatedChatID: String?
+    @ObservationIgnored private var realtimeDelegatedAssistantID: String?
 
     #if DEBUG
     /// Deterministic voice states used by debug builds for screenshots and UI
@@ -1222,7 +1243,29 @@ final class AppModel {
         controller.onAssistantTranscriptDone = { [weak self] itemID, text in
             self?.finishRealtimeAssistantTranscript(itemID: itemID, text: text)
         }
+        controller.onSpeechPersisted = { [weak self] itemID, text in
+            guard let self else { return false }
+            return await self.persistRealtimeSpeech(itemID: itemID, text: text)
+        }
+        controller.onDelegatedResult = { [weak self] callID, inputItemID, status, answer in
+            await self?.persistRealtimeDelegatedResult(
+                callID: callID,
+                inputItemID: inputItemID,
+                status: status,
+                answer: answer
+            )
+        }
+        controller.onCancelDelegatedTurn = { [weak self] in
+            self?.cancelRealtimeDelegatedTurn()
+        }
         realtimeAssistantMessageIDs.removeAll()
+        realtimeUserTranscriptMessageID = nil
+        realtimePendingSpeech.removeAll()
+        realtimeConversationID = activeConversationID
+        realtimeDelegatedSocket = nil
+        realtimeDelegatedChatID = nil
+        realtimeDelegatedAssistantID = nil
+        chatStatus = nil
         realtimeController = controller
         realtimeMinimized = false
         Task { await controller.start() }
@@ -1233,9 +1276,15 @@ final class AppModel {
     }
 
     func closeRealtimeCall() {
+        cancelRealtimeDelegatedTurn()
         realtimeController?.stop()
         realtimeController = nil
         realtimeMinimized = false
+        realtimeConversationID = nil
+        realtimeAssistantMessageIDs.removeAll()
+        realtimeUserTranscriptMessageID = nil
+        realtimePendingSpeech.removeAll()
+        chatStatus = nil
     }
 
     func toggleRealtimeMinimize(_ minimized: Bool? = nil) {
@@ -1268,6 +1317,14 @@ final class AppModel {
     func appendRealtimeUserTranscript(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // The delegated turn may already have created the persisted user
+        // message from the bridge's request; don't append it a second time.
+        if realtimeDelegatedAssistantID != nil,
+           let lastUser = chat?.messages.last(where: { $0.role == "user" }),
+           lastUser.content == trimmed,
+           VoiceMetadata.callID(lastUser.raw["meta"]?.objectValue) != nil {
+            return
+        }
         let now = Int64(Date().timeIntervalSince1970)
         var messages = chat?.messages ?? []
         messages.append(
@@ -1279,9 +1336,10 @@ final class AppModel {
                 timestamp: now,
                 model: selectedModel?.id,
                 done: true,
-                raw: [:]
+                raw: [NuiRealtimeTranscriptKey.marker: .bool(true)]
             )
         )
+        realtimeUserTranscriptMessageID = messages.last?.id
         let existing = chat
         chat = ChatSnapshot(
             conversationID: existing?.conversationID
@@ -1291,12 +1349,18 @@ final class AppModel {
             messages: messages,
             rawChat: existing?.rawChat
         )
+        if let id = realtimeUserTranscriptMessageID {
+            requestChatScroll(to: id)
+        }
     }
 
     /// Streams the assistant's spoken reply into a chat bubble as the server
     /// sends transcript deltas, then finalizes it on `transcript.done`.
     func appendRealtimeAssistantTranscript(itemID: String, delta: String) {
         guard !delta.isEmpty else { return }
+        // A delegated turn owns the assistant row; don't interleave the
+        // Realtime model's spoken transcript as a competing message.
+        guard realtimeDelegatedAssistantID == nil else { return }
         if let messageID = realtimeAssistantMessageIDs[itemID],
            let index = chat?.messages.firstIndex(where: { $0.id == messageID }) {
             var snapshot = chat
@@ -1314,7 +1378,7 @@ final class AppModel {
             timestamp: now,
             model: selectedModel?.id,
             done: false,
-            raw: [:]
+            raw: [NuiRealtimeTranscriptKey.marker: .bool(true)]
         )
         messages.append(message)
         realtimeAssistantMessageIDs[itemID] = message.id
@@ -1330,6 +1394,7 @@ final class AppModel {
     }
 
     func finishRealtimeAssistantTranscript(itemID: String, text: String) {
+        guard realtimeDelegatedAssistantID == nil else { return }
         if realtimeAssistantMessageIDs[itemID] == nil {
             appendRealtimeAssistantTranscript(itemID: itemID, delta: text)
         }
@@ -1342,20 +1407,543 @@ final class AppModel {
         chat = snapshot
     }
 
-    /// Delegated Realtime turns use the same chat pipeline as typed sends so the
-    /// answer is persisted and rendered in the conversation.
-    func runRealtimeDelegatedTurn(_ request: String) async -> String? {
-        guard !isStreaming, !request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+    /// Delegated Realtime turns run through the normal Open WebUI Socket.IO
+    /// pipeline with `features.voice=true`, persisting the user transcript and
+    /// assistant answer with voice metadata. The answer is only acknowledged to
+    /// the Realtime bridge after it has been rendered and saved.
+    func runRealtimeDelegatedTurn(
+        _ request: RealtimeDelegatedRequest
+    ) async -> RealtimeDelegatedReply? {
+        let prompt = request.request.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty else { return nil }
+        guard let api = client, let model = selectedModel else { return nil }
+
+        // Realtime spoken transcript bubbles must never become history for the
+        // delegated chat model or be persisted as its answer.
+        pruneRealtimeTranscriptBubbles()
+        let assistantID = UUID().uuidString.lowercased()
+        realtimeDelegatedAssistantID = assistantID
+        guard let userMessage = ensureRealtimeDelegatedUser(
+            text: prompt,
+            callID: request.callID,
+            inputItemID: request.inputItemID,
+            model: model.id
+        ) else {
+            realtimeDelegatedAssistantID = nil
             return nil
         }
-        composerText = request
-        sendMessage()
-        var waited = 0
-        while isStreaming, waited < 120 {
-            try? await Task.sleep(for: .milliseconds(250))
-            waited += 1
+        await saveRealtimeChatReturningID(api: api, model: model.id)
+        guard let chatID = resolvedRealtimeConversationID() else {
+            realtimeDelegatedAssistantID = nil
+            return nil
         }
-        return chat?.messages.last(where: { $0.role == "assistant" })?.content
+
+        appendRealtimeDelegatedAssistant(
+            id: assistantID,
+            parentID: userMessage.id,
+            model: model.id,
+            callID: request.callID,
+            inputItemID: request.inputItemID
+        )
+        var requestMessages = chat?.messages ?? []
+        if requestMessages.last?.id == assistantID {
+            requestMessages.removeLast()
+        }
+
+        #if DEBUG
+        print(
+            "[NuiVoice] delegated turn start chat=\(chatID) assistant=\(assistantID) " +
+            "webSearch=\(webSearchEnabled) tools=\(selectedToolIDs.count) " +
+            "messages=\(requestMessages.count)"
+        )
+        #endif
+        var accumulator = DelegatedTurnAccumulator()
+        var streamedEvents = 0
+        do {
+            let turn = try await api.startSocketTurn(
+                chatID: chatID,
+                assistantID: assistantID,
+                parentID: userMessage.parentID,
+                userMessage: userMessage,
+                model: model.id,
+                messages: requestMessages,
+                webSearch: webSearchEnabled,
+                voice: true,
+                toolIDs: Array(selectedToolIDs),
+                params: currentTurnParams
+            )
+            realtimeDelegatedSocket = turn.socket
+            realtimeDelegatedChatID = chatID
+            defer {
+                Task { await turn.socket.close() }
+            }
+            var sawTerminal = false
+            for try await event in turn.events {
+                try Task.checkCancellation()
+                streamedEvents += 1
+                #if DEBUG
+                switch event {
+                case .status(let status):
+                    print(
+                        "[NuiVoice] delegated status action=\(status.action ?? "-") " +
+                        "done=\(status.done) desc=\(status.description)"
+                    )
+                case .completed, .cancelled, .error, .askUser, .approval:
+                    print("[NuiVoice] delegated event \(event)")
+                default:
+                    break
+                }
+                #endif
+                switch event {
+                case .replace(let content):
+                    accumulator.apply(.replace(content))
+                    updateRealtimeAssistant(assistantID) { $0.content = accumulator.content }
+                case .text(let delta):
+                    accumulator.apply(.text(delta))
+                    updateRealtimeAssistant(assistantID) { $0.content += delta }
+                case .reasoningReplace(let delta):
+                    updateRealtimeAssistant(assistantID) { message in
+                        message.reasoning = (message.reasoning ?? "") + delta
+                    }
+                case .sources(let sources):
+                    updateRealtimeAssistant(assistantID) { $0.raw["sources"] = sources }
+                case .status(let status):
+                    accumulator.apply(.status(status))
+                    recordRealtimeDelegatedStatus(status, assistantID: assistantID)
+                case .askUser(let prompt):
+                    accumulator.apply(.askUser(prompt))
+                    pendingAskUser = prompt
+                    askQuestionIndex = 0
+                    askAnswers = [:]
+                    askOtherAnswers = [:]
+                    realtimeController?.setApproval(true)
+                case .approval(let approval):
+                    accumulator.apply(.approval(approval))
+                    pendingApproval = approval
+                    realtimeController?.setApproval(true)
+                case .completed:
+                    accumulator.apply(.completed)
+                    sawTerminal = true
+                case .cancelled:
+                    accumulator.apply(.cancelled)
+                    sawTerminal = true
+                case .error(let message):
+                    accumulator.apply(.error(message))
+                    sawTerminal = true
+                }
+                if sawTerminal { break }
+            }
+        } catch is CancellationError {
+            cancelRealtimeDelegatedTurn()
+            return nil
+        } catch {
+            if let nui = error as? NuiError, nui == .cancelled {
+                cancelRealtimeDelegatedTurn()
+                return nil
+            }
+            let message = (error as? NuiError)?.userMessage ?? "The chat turn failed."
+            #if DEBUG
+            print("[NuiVoice] delegated turn error: \(error)")
+            #endif
+            accumulator.apply(.error(message))
+        }
+        if Task.isCancelled {
+            cancelRealtimeDelegatedTurn()
+            return nil
+        }
+        if realtimeDelegatedAssistantID == assistantID {
+            realtimeDelegatedSocket = nil
+            realtimeDelegatedChatID = nil
+            realtimeDelegatedAssistantID = nil
+        }
+        pendingAskUser = nil
+        pendingApproval = nil
+        realtimeController?.setApproval(false)
+        chatStatus = nil
+
+        let status = accumulator.status()
+        let answer = accumulator.answer()
+        let failureMessage = accumulator.errorMessage
+            ?? (status == "cancelled" ? "Response stopped." : "The chat turn failed.")
+        var meta = VoiceMetadata.merge(
+            chat?.messages.first(where: { $0.id == assistantID })?
+                .raw["meta"]?.objectValue,
+            patch: VoiceMetadata.assistant(
+                callID: request.callID,
+                inputItemID: request.inputItemID,
+                model: model.id,
+                status: status
+            )
+        )
+        for (itemID, text) in realtimePendingSpeech {
+            meta = VoiceMetadata.withSpeech(meta, itemID: itemID, text: text)
+        }
+        realtimePendingSpeech.removeAll()
+        #if DEBUG
+        print(
+            "[NuiVoice] delegated turn end status=\(status) events=\(streamedEvents) " +
+            "answer=\(answer.count) chars"
+        )
+        #endif
+        updateRealtimeAssistant(assistantID) { message in
+            message.content = answer
+            message.done = true
+            message.errorMessage = status == "completed" ? nil : failureMessage
+            message.raw["meta"] = .object(meta)
+        }
+        if var snapshot = chat {
+            finishActiveStatus(
+                for: assistantID,
+                in: &snapshot.messages,
+                error: status != "completed"
+            )
+            chat = snapshot
+        }
+        await saveRealtimeChatBounded(api: api, model: model.id)
+        return RealtimeDelegatedReply(answer: answer, status: status)
+    }
+
+    private func resolvedRealtimeConversationID() -> String? {
+        if let id = realtimeConversationID, !id.isEmpty, !id.hasPrefix("local-") {
+            return id
+        }
+        if let id = activeConversationID, !id.isEmpty, !id.hasPrefix("local-") {
+            return id
+        }
+        if let id = chat?.conversationID, !id.isEmpty, !id.hasPrefix("local-") {
+            return id
+        }
+        return nil
+    }
+
+    private func ensureRealtimeDelegatedUser(
+        text: String,
+        callID: String,
+        inputItemID: String?,
+        model: String
+    ) -> ChatMessage? {
+        let meta = VoiceMetadata.merge(
+            nil,
+            patch: VoiceMetadata.user(
+                callID: callID,
+                inputItemID: inputItemID,
+                model: model
+            )
+        )
+        guard var snapshot = chat else {
+            let now = Int64(Date().timeIntervalSince1970)
+            let message = ChatMessage(
+                id: UUID().uuidString.lowercased(),
+                role: "user",
+                content: text,
+                parentID: nil,
+                timestamp: now,
+                model: model,
+                done: true,
+                raw: ["meta": .object(meta)]
+            )
+            chat = ChatSnapshot(
+                conversationID: "local-\(UUID().uuidString.lowercased())",
+                title: Self.title(from: text),
+                models: [model],
+                messages: [message]
+            )
+            realtimeUserTranscriptMessageID = nil
+            requestChatScroll(to: message.id)
+            return message
+        }
+        if let marker = realtimeUserTranscriptMessageID,
+           let index = snapshot.messages.firstIndex(where: {
+               $0.id == marker && $0.role == "user"
+           }) {
+            snapshot.messages[index].content = text
+            snapshot.messages[index].raw.removeValue(forKey: NuiRealtimeTranscriptKey.marker)
+            snapshot.messages[index].raw["meta"] = .object(
+                VoiceMetadata.merge(
+                    snapshot.messages[index].raw["meta"]?.objectValue,
+                    patch: meta
+                )
+            )
+            chat = snapshot
+            realtimeUserTranscriptMessageID = nil
+            return snapshot.messages[index]
+        }
+        let now = Int64(Date().timeIntervalSince1970)
+        let message = ChatMessage(
+            id: UUID().uuidString.lowercased(),
+            role: "user",
+            content: text,
+            parentID: snapshot.messages.last?.id,
+            timestamp: now,
+            model: model,
+            done: true,
+            raw: ["meta": .object(meta)]
+        )
+        snapshot.messages.append(message)
+        chat = snapshot
+        requestChatScroll(to: message.id)
+        return message
+    }
+
+    private func appendRealtimeDelegatedAssistant(
+        id: String,
+        parentID: String?,
+        model: String,
+        callID: String,
+        inputItemID: String?
+    ) {
+        guard var snapshot = chat else { return }
+        let now = Int64(Date().timeIntervalSince1970)
+        let meta = VoiceMetadata.merge(
+            nil,
+            patch: VoiceMetadata.assistant(
+                callID: callID,
+                inputItemID: inputItemID,
+                model: model,
+                status: nil
+            )
+        )
+        snapshot.messages.append(
+            ChatMessage(
+                id: id,
+                role: "assistant",
+                content: "",
+                parentID: parentID,
+                timestamp: now,
+                model: model,
+                done: false,
+                raw: ["meta": .object(meta)]
+            )
+        )
+        chat = snapshot
+    }
+
+    private func updateRealtimeAssistant(
+        _ id: String,
+        _ mutate: (inout ChatMessage) -> Void
+    ) {
+        guard var snapshot = chat,
+              let index = snapshot.messages.firstIndex(where: { $0.id == id })
+        else { return }
+        mutate(&snapshot.messages[index])
+        chat = snapshot
+    }
+
+    private func recordRealtimeDelegatedStatus(
+        _ status: SocketStatus,
+        assistantID: String
+    ) {
+        guard var snapshot = chat else { return }
+        recordStatus(status, for: assistantID, in: &snapshot.messages)
+        chat = snapshot
+        realtimeController?.setApproval(false)
+        if status.hidden {
+            chatStatus = nil
+            realtimeController?.setDelegatedStatus(nil)
+        } else {
+            let text = statusText(for: status)
+            chatStatus = text.isEmpty ? nil : text
+            realtimeController?.setDelegatedStatus(text.isEmpty ? nil : text)
+        }
+    }
+
+    private func persistRealtimeSpeech(itemID: String, text: String) async -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let api = client,
+              let model = selectedModel,
+              var snapshot = chat
+        else { return false }
+        if realtimeDelegatedAssistantID != nil {
+            realtimePendingSpeech[itemID] = text
+            return true
+        }
+        guard let index = snapshot.messages.firstIndex(where: {
+            $0.id == realtimeAssistantMessageIDs[itemID] && $0.role == "assistant"
+        }) else { return true }
+        let baseMeta = snapshot.messages[index].raw["meta"]?.objectValue
+        let meta = VoiceMetadata.merge(
+            baseMeta,
+            patch: VoiceMetadata.assistant(
+                callID: VoiceMetadata.callID(baseMeta),
+                inputItemID: nil,
+                model: model.id,
+                status: "speech"
+            )
+        )
+        snapshot.messages[index].raw["meta"] = .object(
+            VoiceMetadata.withSpeech(meta, itemID: itemID, text: text)
+        )
+        chat = snapshot
+        return await saveRealtimeChatBounded(api: api, model: model.id)
+    }
+
+    private func pruneRealtimeTranscriptBubbles() {
+        guard var snapshot = chat else { return }
+        let realtimeIDs = Set(realtimeAssistantMessageIDs.values)
+        let before = snapshot.messages.count
+        snapshot.messages.removeAll { message in
+            message.role == "assistant" && (
+                realtimeIDs.contains(message.id)
+                    || message.raw[NuiRealtimeTranscriptKey.marker]?.boolValue == true
+            )
+        }
+        guard snapshot.messages.count != before else {
+            realtimeAssistantMessageIDs.removeAll()
+            return
+        }
+        let kept = Set(snapshot.messages.map(\.id))
+        for index in snapshot.messages.indices {
+            if let parent = snapshot.messages[index].parentID, !kept.contains(parent) {
+                snapshot.messages[index].parentID = nil
+            }
+        }
+        chat = snapshot
+        realtimeAssistantMessageIDs.removeAll()
+    }
+
+    private func persistRealtimeDelegatedResult(
+        callID: String,
+        inputItemID: String?,
+        status: String,
+        answer: String
+    ) async {
+        guard !answer.isEmpty,
+              let api = client,
+              let model = selectedModel,
+              var snapshot = chat
+        else { return }
+        let meta = VoiceMetadata.merge(
+            nil,
+            patch: VoiceMetadata.assistant(
+                callID: callID,
+                inputItemID: inputItemID,
+                model: model.id,
+                status: status
+            )
+        )
+        if let index = snapshot.messages.lastIndex(where: {
+            $0.role == "assistant"
+                && VoiceMetadata.callID($0.raw["meta"]?.objectValue) == callID
+        }) {
+            snapshot.messages[index].content = answer
+            snapshot.messages[index].done = true
+            snapshot.messages[index].errorMessage = status == "completed"
+                ? nil
+                : "The chat turn failed."
+            let merged = VoiceMetadata.merge(
+                snapshot.messages[index].raw["meta"]?.objectValue,
+                patch: meta
+            )
+            snapshot.messages[index].raw["meta"] = .object(merged)
+        } else {
+            let now = Int64(Date().timeIntervalSince1970)
+            snapshot.messages.append(
+                ChatMessage(
+                    id: UUID().uuidString.lowercased(),
+                    role: "assistant",
+                    content: answer,
+                    parentID: snapshot.messages.last?.id,
+                    timestamp: now,
+                    model: model.id,
+                    done: true,
+                    errorMessage: status == "completed" ? nil : "The chat turn failed.",
+                    raw: ["meta": .object(meta)]
+                )
+            )
+        }
+        chat = snapshot
+        await saveRealtimeChatBounded(api: api, model: model.id)
+    }
+
+    @discardableResult
+    private func saveRealtimeChatBounded(
+        api: OpenWebUIClient,
+        model: String
+    ) async -> Bool {
+        await saveRealtimeChatReturningID(api: api, model: model, timeout: .seconds(8)) != nil
+    }
+
+    @discardableResult
+    private func saveRealtimeChatReturningID(
+        api: OpenWebUIClient,
+        model: String,
+        timeout: Duration = .seconds(8)
+    ) async -> String? {
+        guard let snapshot = chat else { return nil }
+        let title = snapshot.title.isEmpty ? "Voice call" : snapshot.title
+        let conversationID = resolvedRealtimeConversationID()
+        let messages = snapshot.messages
+        let rawChat = snapshot.rawChat
+        let saved: String? = await withTaskGroup(of: String?.self) { group in
+            group.addTask {
+                try? await api.saveChat(
+                    conversationID: conversationID,
+                    title: title,
+                    model: model,
+                    messages: messages,
+                    rawChat: rawChat
+                )
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard let saved, !saved.isEmpty else { return nil }
+        realtimeConversationID = saved
+        if var current = chat,
+           current.conversationID == snapshot.conversationID {
+            if activeConversationID == nil
+                || activeConversationID == snapshot.conversationID
+                || activeConversationID?.hasPrefix("local-") == true {
+                activeConversationID = saved
+            }
+            if current.conversationID.isEmpty
+                || current.conversationID.hasPrefix("local-") {
+                current.conversationID = saved
+                chat = current
+            }
+            refreshActiveConversationSummary()
+        }
+        return saved
+    }
+
+    private func cancelRealtimeDelegatedTurn() {
+        let assistantID = realtimeDelegatedAssistantID
+        if let socket = realtimeDelegatedSocket {
+            Task { await socket.close() }
+        }
+        realtimeDelegatedSocket = nil
+        realtimeDelegatedChatID = nil
+        realtimeDelegatedAssistantID = nil
+        if pendingAskUser != nil {
+            pendingAskUser = nil
+            askQuestionIndex = 0
+            askAnswers = [:]
+            askOtherAnswers = [:]
+        }
+        if pendingApproval != nil {
+            pendingApproval = nil
+        }
+        realtimeController?.setApproval(false)
+        chatStatus = nil
+        guard let assistantID, var snapshot = chat,
+              let index = snapshot.messages.firstIndex(where: { $0.id == assistantID })
+        else { return }
+        if !snapshot.messages[index].done {
+            if snapshot.messages[index].content.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            ).isEmpty {
+                snapshot.messages[index].content = "Response stopped."
+            }
+            snapshot.messages[index].errorMessage = "Response stopped."
+            snapshot.messages[index].done = true
+            finishActiveStatus(for: assistantID, in: &snapshot.messages, error: true)
+            chat = snapshot
+        }
     }
 
     func playVoiceTurnChime() {
@@ -2476,6 +3064,7 @@ final class AppModel {
     }
 
     func openConversation(_ conversation: ConversationSummary) async {
+        self.chatScrollRequest = nil
         if directClient != nil {
             sendTask?.cancel()
             sendTask = nil
@@ -3161,6 +3750,7 @@ final class AppModel {
         isStreaming = false
         conversationEpoch += 1
         sendFlight = nil
+        chatScrollRequest = nil
         activeConversationID = nil
         chat = nil
         composerText = ""
@@ -3308,6 +3898,15 @@ final class AppModel {
     func finishSendFlight(_ sequence: Int) {
         guard sendFlight?.sequence == sequence else { return }
         sendFlight = nil
+    }
+
+    private func requestChatScroll(to messageID: String) {
+        chatScrollSequence += 1
+        chatScrollRequest = ChatScrollRequest(
+            sequence: chatScrollSequence,
+            messageID: messageID,
+            sentAt: Date()
+        )
     }
 
     func stopStreaming() {
@@ -3474,10 +4073,14 @@ final class AppModel {
         askQuestionIndex = 0
         askAnswers = [:]
         askOtherAnswers = [:]
+        realtimeController?.setApproval(false)
+
+        let answerSocket = activeSocket ?? realtimeDelegatedSocket
+        let answerChatID = activeConversationID ?? realtimeDelegatedChatID
 
         guard !cancelled else {
             if let ackID = prompt.acknowledgementID,
-               let socket = activeSocket,
+               let socket = answerSocket,
                let api = client {
                 Task {
                     try? await api.answerSocketAskUser(
@@ -3487,7 +4090,7 @@ final class AppModel {
                     )
                 }
             } else if let api = client,
-                      let chatID = activeConversationID,
+                      let chatID = answerChatID,
                       let messageID = prompt.messageID,
                       let callID = prompt.callID {
                 Task {
@@ -3504,7 +4107,7 @@ final class AppModel {
         }
 
         if let ackID = prompt.acknowledgementID,
-           let socket = activeSocket,
+           let socket = answerSocket,
            let api = client {
             Task {
                 try? await api.answerSocketAskUser(
@@ -3514,7 +4117,7 @@ final class AppModel {
                 )
             }
         } else if let api = client,
-                  let chatID = activeConversationID,
+                  let chatID = answerChatID,
                   let messageID = prompt.messageID,
                   let callID = prompt.callID {
             Task {
@@ -3532,10 +4135,12 @@ final class AppModel {
     func resolveToolApproval(approve: Bool) {
         guard let approval = pendingApproval,
               let api = client,
-              let chatID = activeConversationID,
-              let assistantID = chat?.messages.last(where: { $0.role == "assistant" })?.id
+              let chatID = realtimeDelegatedChatID ?? activeConversationID,
+              let assistantID = realtimeDelegatedAssistantID
+                ?? chat?.messages.last(where: { $0.role == "assistant" })?.id
         else { return }
         pendingApproval = nil
+        realtimeController?.setApproval(false)
         Task {
             try? await api.resolveToolCall(
                 chatID: chatID,

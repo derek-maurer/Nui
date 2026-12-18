@@ -12,9 +12,16 @@ public enum RealtimeEvent: Sendable {
     case transcriptDone(itemID: String, text: String)
     case userTranscriptDelta(itemID: String, delta: String)
     case userTranscriptDone(itemID: String, text: String, failed: Bool)
-    case audio(itemID: String?, pcm: Data)
+    case responseStarted(id: String)
+    case responseDone(id: String)
+    case audio(itemID: String?, responseID: String?, pcm: Data)
     case approval(id: String)
-    case delegatedResult(callID: String, status: String, answer: String)
+    case delegatedResult(
+        callID: String,
+        inputItemID: String?,
+        status: String,
+        answer: String
+    )
     case chatCompletion(callID: String, itemID: String, request: String, inputItemID: String?)
     case error(String)
     case closed
@@ -38,6 +45,8 @@ public final class RealtimeClient: @unchecked Sendable {
     private var lastPong = Date()
     private var seenApprovals = Set<String>()
     private var seenCompletions = Set<String>()
+    private var responseInputItemIDs: [String: String] = [:]
+    private var latestInputItemID: String?
     #if DEBUG
     private var seenDebugEventTypes = Set<String>()
     #endif
@@ -133,11 +142,32 @@ public final class RealtimeClient: @unchecked Sendable {
         sendFrame(["type": .string("bridge.respond"), "item_id": .string(itemID)])
     }
 
-    public func respond(callID: String, itemID: String) {
+    /// Delivers the chat model's answer to the provider function call. The
+    /// Open WebUI bridge requires this `bridge.result` frame before the spoken
+    /// acknowledgment (`bridge.respond` with only `call_id`).
+    public func sendResult(callID: String, status: String, answer: String) {
+        let bounded = answer.count <= 100_000
+            ? answer
+            : "The complete answer is ready in chat. It is too long to read in this call."
+        sendFrame([
+            "type": .string("bridge.result"),
+            "call_id": .string(callID),
+            "status": .string(status),
+            "answer": .string(bounded),
+        ])
+    }
+
+    public func respond(callID: String) {
         sendFrame([
             "type": .string("bridge.respond"),
             "call_id": .string(callID),
-            "item_id": .string(itemID),
+        ])
+    }
+
+    public func cancel(responseID: String) {
+        sendFrame([
+            "type": .string("response.cancel"),
+            "response_id": .string(responseID),
         ])
     }
 
@@ -265,6 +295,57 @@ public final class RealtimeClient: @unchecked Sendable {
         }
         #endif
         switch type {
+        case "response.created":
+            if let response = object["response"]?.objectValue,
+               let responseID = response["id"]?.stringValue {
+                if let inputID = response["metadata"]?["input_item_id"]?.stringValue {
+                    responseInputItemIDs[responseID] = inputID
+                    latestInputItemID = inputID
+                }
+                continuation.yield(.responseStarted(id: responseID))
+            }
+        case "response.done":
+            if let responseID = object["response"]?["id"]?.stringValue {
+                responseInputItemIDs.removeValue(forKey: responseID)
+                continuation.yield(.responseDone(id: responseID))
+            }
+        case "response.output_item.done":
+            guard let item = object["item"]?.objectValue,
+                  item["type"]?.stringValue == "function_call",
+                  item["name"]?.stringValue == "generate_chat_completion",
+                  item["status"]?.stringValue == "completed"
+                    || item["status"] == nil
+            else { return }
+            guard let callID = item["call_id"]?.stringValue ?? item["id"]?.stringValue,
+                  !callID.isEmpty
+            else { return }
+            let itemID = item["id"]?.stringValue ?? callID
+            let payload: JSONObject = [
+                "arguments": item["arguments"] ?? .string("{}"),
+                "response": object["response"] ?? .null,
+                "input_item_id": object["input_item_id"] ?? .null,
+            ]
+            let responseID = object["response_id"]?.stringValue
+            let inputID = responseID.flatMap { responseInputItemIDs[$0] }
+                ?? latestInputItemID
+                ?? delegatedInputItemID(payload)
+            let request = delegatedRequest(payload)
+            guard !request.isEmpty else {
+                yieldError("Realtime delegated a chat turn without a request.")
+                return
+            }
+            lock.lock()
+            let inserted = seenCompletions.insert(callID).inserted
+            lock.unlock()
+            guard inserted else { return }
+            continuation.yield(
+                .chatCompletion(
+                    callID: callID,
+                    itemID: itemID,
+                    request: request,
+                    inputItemID: inputID
+                )
+            )
         case "bridge.ready":
             break
         case "bridge.pong":
@@ -304,7 +385,13 @@ public final class RealtimeClient: @unchecked Sendable {
                   let pcm = Data(base64Encoded: encoded),
                   pcm.count.isMultiple(of: 2)
             else { return }
-            continuation.yield(.audio(itemID: object["item_id"]?.stringValue, pcm: pcm))
+            continuation.yield(
+                .audio(
+                    itemID: object["item_id"]?.stringValue,
+                    responseID: object["response_id"]?.stringValue,
+                    pcm: pcm
+                )
+            )
         case "bridge.status":
             guard object["status"]?.stringValue == "approval",
                   let id = object["approval_id"]?.stringValue ?? object["id"]?.stringValue
@@ -317,12 +404,17 @@ public final class RealtimeClient: @unchecked Sendable {
             guard let callID = object["call_id"]?.stringValue,
                   let status = object["status"]?.stringValue
             else { return }
-            let answer = object["answer"]?.stringValue ?? ""
+            let rawAnswer = object["answer"]?.stringValue ?? ""
+            let answer = rawAnswer.count > 100_000
+                ? "The complete answer is ready in chat. It is too long to read in this call."
+                : rawAnswer
             continuation.yield(
                 .delegatedResult(
                     callID: callID,
+                    inputItemID: object["input_item_id"]?.stringValue
+                        ?? object["item_id"]?.stringValue,
                     status: status,
-                    answer: String(answer.prefix(100_000))
+                    answer: answer
                 )
             )
         case "generate_chat_completion":
@@ -330,7 +422,7 @@ public final class RealtimeClient: @unchecked Sendable {
                   let itemID = object["item_id"]?.stringValue
             else { return }
             lock.lock()
-            let inserted = seenCompletions.insert("\(callID)|\(itemID)").inserted
+            let inserted = seenCompletions.insert(callID).inserted
             lock.unlock()
             guard inserted else { return }
             let request = delegatedRequest(object)
@@ -343,7 +435,7 @@ public final class RealtimeClient: @unchecked Sendable {
                     callID: callID,
                     itemID: itemID,
                     request: request,
-                    inputItemID: delegatedInputItemID(object)
+                    inputItemID: delegatedInputItemID(object) ?? latestInputItemID
                 )
             )
         default:

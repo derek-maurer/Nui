@@ -911,10 +911,10 @@ internal fun reduceSocketEventFrame(
                 delta?.get("content")?.jsonPrimitive?.contentOrNull
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { events.add(SocketTurnEvent.Text(it)) }
-                val finish = choice["finish_reason"]?.jsonPrimitive?.contentOrNull
-                if (finish != null && !toolCallSeen && isTerminalFinishReason(finish)) {
-                    events.add(SocketTurnEvent.Completed)
-                }
+                // A provider finish_reason is never the end of an Open WebUI
+                // socket turn: Ollama/native tool loops can hide the tool-call
+                // iteration and continue on this socket after the provider
+                // finishes. Only Open WebUI's done frame is terminal.
             }
             if ((inner["done"]?.jsonPrimitive?.contentOrNull?.toBoolean() == true
                     || data["done"]?.jsonPrimitive?.contentOrNull?.toBoolean() == true)
@@ -970,11 +970,6 @@ private fun detectsSocketToolCall(type: String?, inner: JsonObject): Boolean {
         if (messageCalls != null && messageCalls.isNotEmpty()) return true
     }
     return false
-}
-
-private fun isTerminalFinishReason(reason: String): Boolean = when (reason) {
-    "stop", "length", "content_filter" -> true
-    else -> false
 }
 
 private fun parseAskUser(

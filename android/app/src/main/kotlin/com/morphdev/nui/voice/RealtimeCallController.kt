@@ -54,16 +54,22 @@ class RealtimeCallController(
         private set
     var working by mutableStateOf(false)
         private set
+    var progress by mutableStateOf<String?>(null)
+        private set
     var onStateChange: ((String, Boolean) -> Unit)? = null
 
     private var eventJob: Job? = null
     private var speakingJob: Job? = null
+    private var delegatedJob: Job? = null
     private val transcriptByItem = mutableMapOf<String, String>()
     private val speechByItem = mutableMapOf<String, String>()
     private var callId: String? = null
     private var capturing = false
     private var gateUntilNanos = 0L
     private var cueActive = false
+    private var activeResponseID: String? = null
+    private val interruptedResponseIDs = mutableSetOf<String>()
+    private val interruptedItemIDs = mutableSetOf<String>()
 
     fun start() {
         if (isStarting || isActive) return
@@ -73,9 +79,15 @@ class RealtimeCallController(
         approval = false
         speaking = false
         working = false
+        progress = null
         muted = false
         inputLevel = 0f
         outputLevel = 0f
+        activeResponseID = null
+        interruptedResponseIDs.clear()
+        interruptedItemIDs.clear()
+        delegatedJob?.cancel()
+        delegatedJob = null
         scope.launch {
             try {
                 val ready = channel.connect()
@@ -173,8 +185,13 @@ class RealtimeCallController(
     fun stop() {
         speakingJob?.cancel()
         speakingJob = null
+        delegatedJob?.cancel()
+        delegatedJob = null
         eventJob?.cancel()
         eventJob = null
+        activeResponseID = null
+        interruptedResponseIDs.clear()
+        interruptedItemIDs.clear()
         if (capturing) {
             capture.stop()
             capturing = false
@@ -189,6 +206,7 @@ class RealtimeCallController(
         decisions?.cancelPending()
         isActive = false
         working = false
+        progress = null
         speaking = false
         approval = false
         muted = false
@@ -201,17 +219,34 @@ class RealtimeCallController(
 
     fun stopAssistantTurn() {
         interruptAndTruncate()
+        delegatedJob?.cancel()
+        delegatedJob = null
         working = false
+        progress = null
+        approval = false
         status = "Live"
         publishState()
     }
 
     fun interruptAndTruncate() {
-        val itemId = lastItemId ?: return
         if (!isActive) return
         val samples = playback.renderedSamples()
+        // Stop local playback first even when the provider events have no
+        // usable IDs: the stop control must always silence the assistant.
         playback.truncateTo(0)
-        channel.truncate(itemId, 0, samples, MOBILE_OUTPUT_LATENCY_MS)
+        activeResponseID?.let { responseId ->
+            interruptedResponseIDs.add(responseId)
+            runCatching { channel.cancel(responseId) }
+            activeResponseID = null
+        }
+        lastItemId?.let { itemId ->
+            interruptedItemIDs.add(itemId)
+            runCatching {
+                channel.truncate(itemId, 0, samples, MOBILE_OUTPUT_LATENCY_MS)
+            }
+        }
+        speakingJob?.cancel()
+        speakingJob = null
         speaking = false
         outputLevel = 0f
         publishState()
@@ -234,19 +269,40 @@ class RealtimeCallController(
             is RealtimeEvent.Ready -> {
                 status = "Live${event.model?.let { " · $it" } ?: ""}"
             }
+            is RealtimeEvent.ResponseStarted -> {
+                activeResponseID = event.id
+            }
+            is RealtimeEvent.ResponseDone -> {
+                if (activeResponseID == event.id) activeResponseID = null
+                interruptedResponseIDs.remove(event.id)
+            }
             is RealtimeEvent.TranscriptDelta -> {
+                if (event.itemId in interruptedItemIDs) {
+                    publishState()
+                    return
+                }
                 lastItemId = event.itemId
                 transcriptByItem[event.itemId] =
                     (transcriptByItem[event.itemId] ?: "") + event.delta
                 refreshTranscript()
             }
             is RealtimeEvent.TranscriptDone -> {
+                if (event.itemId in interruptedItemIDs) {
+                    publishState()
+                    return
+                }
                 lastItemId = event.itemId
                 transcriptByItem[event.itemId] = event.text
                 refreshTranscript()
                 recordSpeech(event.itemId, event.text)
             }
             is RealtimeEvent.Audio -> {
+                if (event.responseId?.let { it in interruptedResponseIDs } == true ||
+                    event.itemId?.let { it in interruptedItemIDs } == true
+                ) {
+                    publishState()
+                    return
+                }
                 event.itemId?.let { lastItemId = it }
                 playback.play(event.pcm)
                 outputLevel = normalizedLevel(event.pcm)
@@ -259,6 +315,7 @@ class RealtimeCallController(
             is RealtimeEvent.DelegatedResult -> {
                 approval = false
                 working = false
+                progress = null
                 transcriptByItem[event.callId] = event.answer
                 refreshTranscript()
                 status = when (event.status) {
@@ -271,12 +328,14 @@ class RealtimeCallController(
             is RealtimeEvent.ChatCompletion -> {
                 callId = event.callId
                 working = true
+                progress = null
                 status = "Working on your request…"
                 runDelegatedTurn(event)
             }
             is RealtimeEvent.Error -> {
                 error = event.message
                 working = false
+                progress = null
                 status = "Call failed"
                 stop()
                 status = "Call failed"
@@ -320,7 +379,8 @@ class RealtimeCallController(
         }
         status = "Working on your request…"
         publishState()
-        scope.launch {
+        delegatedJob?.cancel()
+        delegatedJob = scope.launch {
             try {
                 val user = sink.userTranscript(
                     text = event.request,
@@ -333,20 +393,38 @@ class RealtimeCallController(
                     publishState()
                     return@launch
                 }
+                var outcomeStatus = "failed"
+                var outcomeAnswer = "The chat turn failed."
                 val published = runner.run(
                     userMessage = user,
                     model = model,
                     callId = event.callId,
                     inputItemId = event.inputItemId,
                     sink = sink,
+                    onStatus = { text ->
+                        progress = text
+                        status = text
+                        publishState()
+                    },
+                    onResult = { resultStatus, resultAnswer ->
+                        outcomeStatus = resultStatus
+                        outcomeAnswer = resultAnswer
+                    },
                 )
                 if (published) {
                     working = false
-                    status = "Answer ready in chat"
+                    progress = null
+                    status = if (outcomeStatus == "completed") {
+                        "Answer ready in chat"
+                    } else {
+                        "Answer failed"
+                    }
+                    channel.sendResult(event.callId, outcomeStatus, outcomeAnswer)
+                    channel.respondToResult(event.callId)
                     publishState()
-                    channel.respond(event.callId, event.itemId)
                 } else {
                     working = false
+                    progress = null
                     error = "The voice transcript could not be saved to a chat."
                     status = "Answer failed"
                     publishState()
@@ -355,6 +433,7 @@ class RealtimeCallController(
                 throw failure
             } catch (failure: Exception) {
                 working = false
+                progress = null
                 error = failure.message ?: "The delegated chat turn failed."
                 status = "Answer failed"
                 publishState()
@@ -396,7 +475,7 @@ class RealtimeCallController(
             error != null -> "Call disconnected"
             approval -> "Review approval in chat"
             speaking -> "Speaking"
-            working -> "Thinking…"
+            working -> progress ?: "Thinking…"
             muted -> "Microphone muted"
             else -> "Listening"
         }

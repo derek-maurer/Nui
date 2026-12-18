@@ -7,7 +7,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,8 +39,8 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -61,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -232,7 +236,11 @@ internal fun MessageRow(
             val toast = LocalNuiToast.current
             val copiedMessage = stringResource(R.string.nui_copied_to_clipboard)
             val copyMessageLabel = stringResource(R.string.nui_copy_message)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (onRetry != null) {
                     MessageActionIcon(
                         icon = Icons.Rounded.Refresh,
@@ -242,11 +250,12 @@ internal fun MessageRow(
                 }
                 if (message.content.isNotBlank()) {
                     MessageActionIcon(
-                        icon = if (isSpeaking) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
+                        icon = if (isSpeaking) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(
                             if (isSpeaking) R.string.nui_stop else R.string.nui_read_aloud,
                         ),
                         onClick = onRead,
+                        active = isSpeaking,
                     )
                     MessageActionIcon(
                         icon = Icons.Rounded.ContentCopy,
@@ -566,20 +575,39 @@ private fun MessageActionIcon(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
+    active: Boolean = false,
 ) {
+    val colors = LocalNuiColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(32.dp)
+            .graphicsLayer { alpha = if (pressed) 0.65f else 1f }
             .clip(CircleShape)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .background(
+                if (active) colors.accent.copy(alpha = 0.16f) else colors.text.copy(alpha = 0.055f),
+                CircleShape,
+            )
+            .border(
+                0.75.dp,
+                if (active) colors.accent.copy(alpha = 0.35f) else colors.text.copy(alpha = 0.09f),
+                CircleShape,
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onClick,
+            )
             .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = LocalNuiColors.current.textMuted,
+            modifier = Modifier.size(16.dp),
+            tint = if (active) colors.accent else colors.textMuted,
         )
     }
 }

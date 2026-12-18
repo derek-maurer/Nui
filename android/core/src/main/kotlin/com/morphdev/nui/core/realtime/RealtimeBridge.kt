@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -41,7 +42,9 @@ interface RealtimeChannel {
     fun sendContext(messages: List<ChatMessage>)
     fun respond(itemId: String)
 
-    fun respond(callId: String, itemId: String)
+    fun sendResult(callId: String, status: String, answer: String)
+
+    fun respondToResult(callId: String)
 
     fun cancel(responseId: String)
     fun truncate(
@@ -62,7 +65,13 @@ sealed interface RealtimeEvent {
 
     data class TranscriptDelta(val itemId: String, val delta: String) : RealtimeEvent
     data class TranscriptDone(val itemId: String, val text: String) : RealtimeEvent
-    data class Audio(val itemId: String?, val pcm: ByteArray) : RealtimeEvent
+    data class ResponseStarted(val id: String) : RealtimeEvent
+    data class ResponseDone(val id: String) : RealtimeEvent
+    data class Audio(
+        val itemId: String?,
+        val pcm: ByteArray,
+        val responseId: String? = null,
+    ) : RealtimeEvent
     data class Approval(val id: String) : RealtimeEvent
     data class DelegatedResult(
         val callId: String,
@@ -132,6 +141,8 @@ class RealtimeBridge(
     private var lastPongAt = 0L
     private val seenApprovals = mutableSetOf<String>()
     private val seenCompletions = mutableSetOf<String>()
+    private val responseInputItemIds = mutableMapOf<String, String>()
+    private var latestInputItemId: String? = null
 
     @Volatile
     var state: State = State.IDLE
@@ -209,13 +220,29 @@ class RealtimeBridge(
         )
     }
 
-    override fun respond(callId: String, itemId: String) {
+    override fun sendResult(callId: String, status: String, answer: String) {
+        ensureReady()
+        val bounded = if (answer.length > 100_000) {
+            "The complete answer is ready in chat. It is too long to read in this call."
+        } else {
+            answer
+        }
+        send(
+            buildJsonObject {
+                put("type", "bridge.result")
+                put("call_id", callId)
+                put("status", status)
+                put("answer", bounded)
+            },
+        )
+    }
+
+    override fun respondToResult(callId: String) {
         ensureReady()
         send(
             buildJsonObject {
                 put("type", "bridge.respond")
                 put("call_id", callId)
-                put("item_id", itemId)
             },
         )
     }
@@ -329,6 +356,57 @@ class RealtimeBridge(
                     ?: "Realtime failed.",
             )
 
+            "response.created" -> {
+                val response = root["response"] as? JsonObject ?: return
+                val responseId = response["id"]?.jsonPrimitive?.contentOrNull ?: return
+                (response["metadata"] as? JsonObject)
+                    ?.get("input_item_id")?.jsonPrimitive?.contentOrNull
+                    ?.let { inputId ->
+                        responseInputItemIds[responseId] = inputId
+                        latestInputItemId = inputId
+                    }
+                channel.trySend(RealtimeEvent.ResponseStarted(responseId))
+            }
+
+            "response.done" -> {
+                val response = root["response"] as? JsonObject ?: return
+                val responseId = response["id"]?.jsonPrimitive?.contentOrNull ?: return
+                responseInputItemIds.remove(responseId)
+                channel.trySend(RealtimeEvent.ResponseDone(responseId))
+            }
+
+            "response.output_item.done" -> {
+                val item = root["item"] as? JsonObject ?: return
+                if (item["type"]?.jsonPrimitive?.contentOrNull != "function_call") return
+                val status = item["status"]?.jsonPrimitive?.contentOrNull
+                if (status != null && status != "completed") return
+                if (item["name"]?.jsonPrimitive?.contentOrNull != "generate_chat_completion") {
+                    return
+                }
+                val callId = item["call_id"]?.jsonPrimitive?.contentOrNull
+                    ?: item["id"]?.jsonPrimitive?.contentOrNull
+                    ?: return
+                val itemId = item["id"]?.jsonPrimitive?.contentOrNull ?: callId
+                val request = requestFromArguments(item["arguments"])
+                if (request.isBlank()) {
+                    fail("Realtime delegated a chat turn without a request.")
+                    return
+                }
+                if (!seenCompletions.add(callId)) return
+                val responseId = root["response_id"]?.jsonPrimitive?.contentOrNull
+                val inputId = responseId?.let { responseInputItemIds[it] }
+                    ?: latestInputItemId
+                    ?: item["input_item_id"]?.jsonPrimitive?.contentOrNull
+                channel.trySend(
+                    RealtimeEvent.ChatCompletion(
+                        callId = callId,
+                        itemId = itemId,
+                        request = request,
+                        inputItemId = inputId,
+                    ),
+                )
+            }
+
             "response.output_audio_transcript.delta" -> {
                 val itemId = root["item_id"]?.jsonPrimitive?.contentOrNull ?: return
                 val delta = root["delta"]?.jsonPrimitive?.contentOrNull ?: return
@@ -343,7 +421,7 @@ class RealtimeBridge(
                 channel.trySend(RealtimeEvent.TranscriptDone(itemId, text))
             }
 
-            "response.audio.delta" -> {
+            "response.audio.delta", "response.output_audio.delta" -> {
                 val encoded = root["delta"]?.jsonPrimitive?.contentOrNull
                     ?: root["audio"]?.jsonPrimitive?.contentOrNull
                     ?: return
@@ -354,8 +432,9 @@ class RealtimeBridge(
                 }
                 channel.trySend(
                     RealtimeEvent.Audio(
-                        root["item_id"]?.jsonPrimitive?.contentOrNull,
-                        pcm,
+                        itemId = root["item_id"]?.jsonPrimitive?.contentOrNull,
+                        pcm = pcm,
+                        responseId = root["response_id"]?.jsonPrimitive?.contentOrNull,
                     ),
                 )
             }
@@ -387,7 +466,7 @@ class RealtimeBridge(
             "generate_chat_completion" -> {
                 val callId = root["call_id"]?.jsonPrimitive?.contentOrNull ?: return
                 val itemId = root["item_id"]?.jsonPrimitive?.contentOrNull ?: return
-                if (!seenCompletions.add("$callId|$itemId")) return
+                if (!seenCompletions.add(callId)) return
                 val request = root.delegatedRequest()
                 if (request.isBlank()) {
                     fail("Realtime delegated a chat turn without a request.")
@@ -398,7 +477,7 @@ class RealtimeBridge(
                         callId = callId,
                         itemId = itemId,
                         request = request,
-                        inputItemId = root.delegatedInputItemId(),
+                        inputItemId = root.delegatedInputItemId() ?: latestInputItemId,
                     ),
                 )
             }
@@ -445,6 +524,17 @@ class RealtimeBridge(
                 channel.close()
             }
         }
+    }
+
+    private fun requestFromArguments(raw: JsonElement?): String {
+        val arguments = when (raw) {
+            is JsonObject -> raw
+            is JsonPrimitive -> raw.contentOrNull?.let {
+                runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull()
+            }
+            else -> null
+        }
+        return arguments?.get("request")?.jsonPrimitive?.contentOrNull.orEmpty()
     }
 
     private fun JsonObject.delegatedArguments(): JsonObject? {

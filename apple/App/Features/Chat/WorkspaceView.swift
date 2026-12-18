@@ -554,7 +554,12 @@ struct WorkspaceView: View {
 private struct ChatDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bottomInset: CGFloat = 96
+    /// While the bottom overlay swaps between composer and voice dock, the
+    /// transcript's bottom inset follows on the same spring so text never
+    /// jumps underneath the morphing dock.
+    @State private var bottomInsetTransitionDeadline: Date?
     /// Measured keyboard overlap including the predictive suggestion bar. The
     /// bar appears and disappears independently of the keys, and SwiftUI does
     /// not always re-run its keyboard avoidance when that height changes.
@@ -578,11 +583,6 @@ private struct ChatDetailView: View {
     var onShowGatewayDecisions: (() -> Void)?
 
     private static let customHeaderHeight: CGFloat = 52
-    /// Approximate height of the floating read-aloud player, used to anchor
-    /// scrolled-to messages below it.
-    private static let readAloudBannerInset: CGFloat = 78
-    /// Compact player height on phones.
-    private static let compactReadAloudBannerInset: CGFloat = 54
     /// Desktop reading width. Kept generous so the transcript uses the detail
     /// pane instead of floating as a narrow island on wide displays.
     private static let desktopContentMaxWidth: CGFloat = 1200
@@ -627,14 +627,10 @@ private struct ChatDetailView: View {
                         chat: chat,
                         bottomInset: bottomInset + keyboardOverlap,
                         customHeaderHeight: showsCustomChatHeader ? Self.customHeaderHeight : 0,
-                        readAloudBannerInset: model.readAloud.isActive
-                            ? (sizeClass == .compact
-                                ? Self.compactReadAloudBannerInset
-                                : Self.readAloudBannerInset)
-                            : 0,
                         maxContentWidth: contentMaxWidth,
                         isStreaming: model.isStreaming,
                         sendFlight: model.sendFlight,
+                        chatScrollRequest: model.chatScrollRequest,
                         flightMessageID: sendFlightOverlay?.messageID,
                         showsJumpToLatest: $showsJumpToLatest,
                         jumpToLatestRequest: jumpToLatestRequest
@@ -687,18 +683,11 @@ private struct ChatDetailView: View {
                     ReadAloudBanner(speaker: model.readAloud)
                         .padding(.horizontal, 16)
                         .padding(.top, showsCustomChatHeader ? 8 : 4)
-                        .transition(
-                            .move(edge: .top).combined(with: .opacity)
-                        )
                 }
                 RealtimeMinimizedPill()
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
             }
-            .animation(
-                .spring(response: 0.3, dampingFraction: 0.9),
-                value: model.readAloud.isActive
-            )
         }
         .overlay {
             if let overlay = sendFlightOverlay {
@@ -1043,17 +1032,26 @@ private struct ChatDetailView: View {
             if let queued = model.queuedMessage {
                 QueuedChatMessageView(queued: queued)
             }
-            if model.isVoiceDockVisible {
+            // The composer and the voice dock share one bottom-anchored slot
+            // so the outgoing view lifts/fades while the dot field blooms in
+            // from the bottom center, without either one pushing the other.
+            ZStack(alignment: .bottom) {
                 if model.isHandsFreeVoiceActive {
                     VoiceDockView()
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else {
+                        .transition(voiceDockTransition)
+                } else if model.isRealtimeDockVisible {
                     RealtimeVoiceDockView()
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(voiceDockTransition)
+                } else {
+                    ChatComposer()
+                        .transition(composerModeTransition)
                 }
-            } else {
-                ChatComposer()
             }
+            .frame(maxWidth: .infinity)
+            .animation(
+                NuiMotion.composerMorph(reduceMotion: reduceMotion),
+                value: model.voiceDockModeKey
+            )
         }
         .background {
             GeometryReader { proxy in
@@ -1064,7 +1062,17 @@ private struct ChatDetailView: View {
             }
         }
         .onPreferenceChange(ChatComposerHeightKey.self) { height in
-            bottomInset = height + NuiSpacing.sm
+            let next = height + NuiSpacing.sm
+            if let deadline = bottomInsetTransitionDeadline, Date() < deadline {
+                withAnimation(NuiMotion.composerMorph(reduceMotion: reduceMotion)) {
+                    bottomInset = next
+                }
+            } else {
+                bottomInset = next
+            }
+        }
+        .onChange(of: model.voiceDockModeKey) { _, _ in
+            bottomInsetTransitionDeadline = Date().addingTimeInterval(0.6)
         }
         // OpenCode's Jump to latest floats at the composer's trailing corner
         // without changing the transcript's insets: its 44 pt target stands
@@ -1087,6 +1095,49 @@ private struct ChatDetailView: View {
             && model.pendingApproval == nil
             && model.pendingAskUser == nil
             && model.pendingMCPConsent == nil
+    }
+
+    /// Option A "Morphing Glass": the composer lifts toward the dock and
+    /// fades out as voice mode opens, and settles back in when it closes.
+    private var composerModeTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .modifier(
+            active: VoiceModeSlotModifier(opacity: 0, scale: 0.94, offsetY: 14),
+            identity: VoiceModeSlotModifier(opacity: 1, scale: 1, offsetY: 0)
+        )
+    }
+
+    /// The voice dock fades up from the bottom edge while its dot field
+    /// blooms horizontally from the center (handled inside `NuiVoiceDock`).
+    private var voiceDockTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .modifier(
+            active: VoiceModeSlotModifier(opacity: 0, scale: 1, offsetY: 8),
+            identity: VoiceModeSlotModifier(opacity: 1, scale: 1, offsetY: 0)
+        )
+    }
+}
+
+private struct VoiceModeSlotModifier: ViewModifier {
+    let opacity: Double
+    let scale: CGFloat
+    let offsetY: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(opacity)
+            .scaleEffect(scale, anchor: .bottom)
+            .offset(y: offsetY)
+    }
+}
+
+private extension AppModel {
+    /// Changes whenever the bottom overlay swaps between composer, standard
+    /// voice and Realtime voice.
+    var voiceDockModeKey: String {
+        if isHandsFreeVoiceActive { return "standard" }
+        if isRealtimeDockVisible { return "realtime" }
+        return "composer"
     }
 }
 
@@ -1290,10 +1341,10 @@ private struct ChatTranscript: View {
     let chat: ChatSnapshot
     var bottomInset: CGFloat = 0
     var customHeaderHeight: CGFloat = 0
-    var readAloudBannerInset: CGFloat = 0
     var maxContentWidth: CGFloat = 760
     var isStreaming: Bool = false
     var sendFlight: ChatSendFlight?
+    var chatScrollRequest: ChatScrollRequest?
     var flightMessageID: String?
     @Binding var showsJumpToLatest: Bool
     var jumpToLatestRequest: Int = 0
@@ -1321,7 +1372,7 @@ private struct ChatTranscript: View {
     @State private var lastJumpRequest = 0
 
     private var topChromeHeight: CGFloat {
-        customHeaderHeight + readAloudBannerInset
+        customHeaderHeight
     }
 
     private var lastAssistantID: String? {
@@ -1477,8 +1528,15 @@ private struct ChatTranscript: View {
             }
             .onChange(of: chat.conversationID) {
                 // A local chat adopts its server id mid-turn; don't re-anchor
-                // the transcript while the send is in flight.
+                // the transcript while the send or voice turn is in flight.
                 guard sendFlight == nil, !isStreaming else { return }
+                if let request = chatScrollRequest,
+                   Date().timeIntervalSince(request.sentAt) < 4,
+                   chat.messages.contains(where: {
+                       $0.id == request.messageID && $0.role == "user"
+                   }) {
+                    return
+                }
                 contentHeight = 0
                 didPositionStreaming = false
                 anchoredUserMessageID = nil
@@ -1497,6 +1555,33 @@ private struct ChatTranscript: View {
                 showsJumpToLatest = false
                 jumpTracking.upwardTravel = 0
                 jumpTracking.suppress(until: Date().addingTimeInterval(0.85))
+            }
+            .task(id: chatScrollRequest?.sequence) {
+                guard let request = chatScrollRequest,
+                      Date().timeIntervalSince(request.sentAt) < 4,
+                      let message = chat.messages.first(where: {
+                          $0.id == request.messageID && $0.role == "user"
+                      })
+                else { return }
+                showsJumpToLatest = false
+                followsOpening = false
+                openingDeadline?.cancel()
+                openingDeadline = nil
+                didPositionStreaming = true
+                jumpTracking.upwardTravel = 0
+                jumpTracking.suppress(until: Date().addingTimeInterval(0.85))
+                anchoredUserMessageID = request.messageID
+                lastAssistantHeight = 0
+                await Task.yield()
+                try? await Task.sleep(for: .milliseconds(30))
+                guard !Task.isCancelled else { return }
+                if reduceMotion {
+                    scrollToUserMessage(message, proxy: proxy)
+                } else {
+                    withAnimation(.spring(duration: 0.5, bounce: 0)) {
+                        scrollToUserMessage(message, proxy: proxy)
+                    }
+                }
             }
             .task(id: sendFlight?.sequence) {
                 guard let sendFlight else {
@@ -2549,71 +2634,74 @@ private struct MessageView: View {
                 }
                 if message.done,
                    (!message.content.isEmpty || message.errorMessage != nil) {
-                    HStack(spacing: 14) {
+                    HStack(spacing: 8) {
                         if isLastAssistant {
-                            Menu {
-                                Button("Retry with \(model.selectedModel?.name ?? "current model")") {
-                                    model.retryLastTurn(using: nil)
-                                }
-                                if model.models.count > 1 {
-                                    Divider()
-                                    ForEach(model.models) { chatModel in
-                                        Button("Retry with \(chatModel.name)") {
-                                            model.retryLastTurn(using: chatModel.id)
+                            ZStack {
+                                Color.clear
+                                    .modifier(NuiMessageActionCircleModifier())
+                                Menu {
+                                    Button("Retry with \(model.selectedModel?.name ?? "current model")") {
+                                        model.retryLastTurn(using: nil)
+                                    }
+                                    if model.models.count > 1 {
+                                        Divider()
+                                        ForEach(model.models) { chatModel in
+                                            Button("Retry with \(chatModel.name)") {
+                                                model.retryLastTurn(using: chatModel.id)
+                                            }
                                         }
                                     }
+                                } label: {
+                                    Image(systemName: "arrow.clockwise")
+                                        .font(.system(size: 15, weight: .medium))
+                                        .foregroundStyle(NuiColors.textMuted)
+                                        .frame(width: 32, height: 32)
+                                        .contentShape(Circle())
                                 }
-                            } label: {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 13, weight: .medium))
+                                .menuStyle(.borderlessButton)
+                                .menuIndicator(.hidden)
+                                .fixedSize()
+                                .accessibilityLabel("Retry response")
                             }
-                            .menuStyle(.borderlessButton)
-                            .menuIndicator(.hidden)
-                            .fixedSize()
-                            .accessibilityLabel("Retry response")
                         }
                         if !message.content.isEmpty {
-                            Button {
-                                model.toggleReadAloud(
-                                    message.content,
-                                    title: readAloudTitle,
-                                    id: message.id
-                                )
-                            } label: {
-                                Image(
-                                    systemName: isReadingThisMessage
-                                        ? "stop.circle"
-                                        : "speaker.wave.2"
-                                )
-                                .font(.system(size: 13, weight: .medium))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(
-                                isReadingThisMessage
+                            NuiMessageActionButton(
+                                label: isReadingThisMessage
                                     ? "Stop reading response"
-                                    : "Read response aloud"
-                            )
-                            NuiCopyButton(
+                                    : "Read response aloud",
+                                active: isReadingThisMessage,
+                                action: {
+                                    model.toggleReadAloud(
+                                        message.content,
+                                        title: readAloudTitle,
+                                        id: message.id
+                                    )
+                                }
+                            ) {
+                                ZStack {
+                                    Image(systemName: "play.fill")
+                                        .opacity(isReadingThisMessage ? 0 : 1)
+                                    Image(systemName: "stop.fill")
+                                        .opacity(isReadingThisMessage ? 1 : 0)
+                                }
+                                .animation(nil, value: isReadingThisMessage)
+                            }
+                            NuiMessageActionCopyButton(
                                 text: message.content,
                                 accessibilityLabel: "Copy message",
-                                iconSize: 13,
-                                frameSize: 24,
-                                tint: NuiColors.textMuted
+                                identifier: "chat.copyMessage"
                             )
-                            .accessibilityIdentifier("chat.copyMessage")
                         }
-                        Button {
-                            infoPresented = true
-                        } label: {
+                        NuiMessageActionButton(
+                            label: "Message info",
+                            action: { infoPresented = true }
+                        ) {
                             Image(systemName: "info.circle")
-                                .font(.system(size: 13, weight: .medium))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Message info")
                         Spacer(minLength: 0)
                     }
-                    .foregroundStyle(NuiColors.textMuted)
-                    .padding(.top, 2)
+                    .transaction { $0.animation = nil }
+                    .padding(.top, 10)
                 }
             }
         } else if !message.content.isEmpty {

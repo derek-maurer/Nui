@@ -193,9 +193,6 @@ final class RealtimeAudioEngine {
         isPlayingAudio = false
         renderedSamples = 0
         onOutputLevel?(0)
-        if running {
-            player.play()
-        }
     }
 
     func setInputSuppressed(_ suppressed: Bool) {

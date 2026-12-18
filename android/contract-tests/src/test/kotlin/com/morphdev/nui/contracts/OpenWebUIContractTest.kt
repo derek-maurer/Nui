@@ -604,17 +604,14 @@ class OpenWebUIContractTest {
             """{"chat_id":"chat-1","message_id":"assistant-1","data":{"type":"chat:completion","data":{"choices":[{"delta":{"content":"Hi"},"finish_reason":"stop"}]}}}""",
         ).jsonObject
         assertEquals(
-            listOf(SocketTurnEvent.Text("Hi"), SocketTurnEvent.Completed),
+            listOf(SocketTurnEvent.Text("Hi")),
             reduceSocketEvent(finishPayload),
         )
 
         val finishOnlyPayload = Json.parseToJsonElement(
             """{"chat_id":"chat-1","message_id":"assistant-1","data":{"type":"chat:completion","data":{"choices":[{"delta":{},"finish_reason":"stop"}]}}}""",
         ).jsonObject
-        assertEquals(
-            listOf(SocketTurnEvent.Completed),
-            reduceSocketEvent(finishOnlyPayload),
-        )
+        assertEquals(emptyList<SocketTurnEvent>(), reduceSocketEvent(finishOnlyPayload))
 
         val outputAskPayload = Json.parseToJsonElement(
             """{"chat_id":"chat-1","message_id":"assistant-1","data":{"type":"chat:completion","data":{"output":[{"type":"function_call","status":"pending","name":"ask_user","call_id":"call-ask","arguments":"{\"questions\":[{\"id\":\"q1\",\"question\":\"Pick\",\"options\":[{\"label\":\"A\"}]}]}"}]}}}""",

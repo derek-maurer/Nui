@@ -2,6 +2,18 @@ import Foundation
 import NuiCore
 import Observation
 
+struct RealtimeDelegatedRequest: Sendable, Equatable {
+    let callID: String
+    let itemID: String
+    let request: String
+    let inputItemID: String?
+}
+
+struct RealtimeDelegatedReply: Sendable, Equatable {
+    let answer: String
+    let status: String
+}
+
 @MainActor
 @Observable
 final class RealtimeCallController {
@@ -18,10 +30,19 @@ final class RealtimeCallController {
     private(set) var approval = false
     private(set) var speaking = false
     private(set) var working = false
+    private(set) var delegatedStatus: String?
     private(set) var userTranscript = ""
     var onUserTranscript: ((String) -> Void)?
     var onAssistantTranscriptDelta: ((String, String) -> Void)?
     var onAssistantTranscriptDone: ((String, String) -> Void)?
+    /// Runs a delegated Realtime chat turn through the normal chat pipeline.
+    var onDelegatedTurn: ((RealtimeDelegatedRequest) async -> RealtimeDelegatedReply?)?
+    /// Persists spoken transcript fragments with voice metadata.
+    var onSpeechPersisted: ((String, String) async -> Bool)?
+    /// Persists a server-delivered delegated result (idempotent upsert).
+    var onDelegatedResult: ((String, String?, String, String) async -> Void)?
+    /// Clears any live delegated-turn UI / pending decisions on cancel.
+    var onCancelDelegatedTurn: (() -> Void)?
 
     private var speakingResetTask: Task<Void, Never>?
     #if DEBUG
@@ -44,8 +65,12 @@ final class RealtimeCallController {
     private var lastPublishedPhase: NuiVoicePhase?
     private var lastPublishedMuted: Bool?
     private var transcriptByItem: [String: String] = [:]
-    /// Runs a delegated Realtime chat turn through the normal chat pipeline.
-    var onDelegatedTurn: ((String) async -> String?)?
+    private var delegatedTask: Task<Void, Never>?
+    private var delegatedTurnActive = false
+    private var pendingSpeech: [String: String] = [:]
+    private var activeResponseID: String?
+    private var interruptedResponseIDs: Set<String> = []
+    private var interruptedItemIDs: Set<String> = []
 
     init(
         baseURL: String,
@@ -60,10 +85,18 @@ final class RealtimeCallController {
         self.chatID = chatID
         self.modelID = modelID
         self.title = title
-        context = messages
-            .filter { $0.role == "user" || $0.role == "assistant" }
-            .suffix(100)
-            .map { ($0.role, String($0.content.prefix(32_000))) }
+        let visible = messages.filter { $0.role == "user" || $0.role == "assistant" }
+        var selected: [(role: String, content: String)] = []
+        var total = 0
+        for message in visible.reversed() {
+            if selected.count >= 100 { break }
+            let content = String(message.content.prefix(32_000))
+            if content.isEmpty { continue }
+            if total + content.count > 64_000 { break }
+            total += content.count
+            selected.append((message.role, content))
+        }
+        context = selected.reversed()
     }
 
     func start() async {
@@ -77,6 +110,11 @@ final class RealtimeCallController {
         approval = false
         speaking = false
         working = false
+        delegatedStatus = nil
+        delegatedTurnActive = false
+        delegatedTask?.cancel()
+        delegatedTask = nil
+        pendingSpeech.removeAll()
         muted = false
         userTranscript = ""
         inputLevel = 0
@@ -185,73 +223,120 @@ final class RealtimeCallController {
                     userTranscript = failed ? "" : text
                     if failed {
                         warning = "A voice segment could not be transcribed."
-                        working = false
+                        if !delegatedTurnActive { working = false }
                     } else if !text.isEmpty {
                         #if DEBUG
                         print("[NuiVoice] user transcript: \(text)")
                         #endif
                         onUserTranscript?(text)
                         working = true
-                        status = "Thinking…"
+                        if !delegatedTurnActive { status = "Thinking…" }
                         client.respond(itemID: itemID)
-                    } else {
+                    } else if !delegatedTurnActive {
                         working = false
                     }
+                case .responseStarted(let id):
+                    activeResponseID = id
+                case .responseDone(let id):
+                    if activeResponseID == id { activeResponseID = nil }
+                    interruptedResponseIDs.remove(id)
                 case .transcriptDelta(let itemID, let delta):
+                    guard !interruptedItemIDs.contains(itemID) else { continue }
                     lastItemID = itemID
                     transcriptByItem[itemID, default: ""] += delta
                     refreshTranscript()
                     onAssistantTranscriptDelta?(itemID, delta)
                 case .transcriptDone(let itemID, let text):
+                    guard !interruptedItemIDs.contains(itemID) else { continue }
                     #if DEBUG
                     print("[NuiVoice] transcript done: \(text)")
                     #endif
                     lastItemID = itemID
-                    working = false
+                    if !delegatedTurnActive { working = false }
                     transcriptByItem[itemID] = text
                     refreshTranscript()
                     onAssistantTranscriptDone?(itemID, text)
-                case .audio(let itemID, let pcm):
+                    persistSpeech(itemID: itemID, text: text)
+                case .audio(let itemID, let responseID, let pcm):
+                    if let responseID, interruptedResponseIDs.contains(responseID) {
+                        continue
+                    }
+                    if let itemID, interruptedItemIDs.contains(itemID) {
+                        continue
+                    }
                     #if DEBUG
                     if renderedAudioCount == 0 {
                         print("[NuiVoice] first response audio bytes=\(pcm.count)")
                     }
                     renderedAudioCount += 1
                     #endif
-                    working = false
+                    if !delegatedTurnActive { working = false }
                     if let itemID { lastItemID = itemID }
                     audio.play(pcm)
                     markSpeaking()
                 case .approval:
                     approval = true
                     status = "Review the approval in chat"
-                case .delegatedResult(_, let callStatus, let answer):
+                case .delegatedResult(
+                    let callID,
+                    let inputItemID,
+                    let callStatus,
+                    let answer
+                ):
                     approval = false
-                    working = false
+                    if delegatedTask == nil {
+                        delegatedTurnActive = false
+                        working = false
+                    }
                     status = callStatus == "completed"
                         ? "Answer ready in chat"
                         : "Answer failed"
                     if !answer.isEmpty {
-                        transcriptByItem["result"] = answer
-                        refreshTranscript()
-                    }
-                case .chatCompletion(let callID, let itemID, let request, _):
-                    working = true
-                    status = "Working on your request…"
-                    Task { [weak self] in
-                        guard let self, self.generation == gen else { return }
-                        let answer = await onDelegatedTurn?(request)
-                        guard let answer, !answer.isEmpty else {
-                            status = "Voice turn failed"
-                            working = false
-                            return
-                        }
-                        guard self.generation == gen else { return }
                         transcriptByItem[callID] = answer
                         refreshTranscript()
-                        client.respond(callID: callID, itemID: itemID)
-                        working = false
-                        status = "Answer ready"
+                        if let onDelegatedResult {
+                            Task { await onDelegatedResult(callID, inputItemID, callStatus, answer) }
+                        }
+                    }
+                case .chatCompletion(let callID, let itemID, let request, let inputItemID):
+                    delegatedTurnActive = true
+                    working = true
+                    delegatedStatus = nil
+                    status = "Working on your request…"
+                    delegatedTask?.cancel()
+                    let delegated = RealtimeDelegatedRequest(
+                        callID: callID,
+                        itemID: itemID,
+                        request: request,
+                        inputItemID: inputItemID
+                    )
+                    delegatedTask = Task { [weak self] in
+                        guard let self else { return }
+                        let reply = await self.onDelegatedTurn?(delegated)
+                        guard !Task.isCancelled,
+                              self.generation == gen,
+                              !self.stopping
+                        else { return }
+                        self.delegatedTurnActive = false
+                        self.delegatedStatus = nil
+                        self.delegatedTask = nil
+                        let status = reply?.status ?? "failed"
+                        let answer = reply?.answer.isEmpty == false
+                            ? reply!.answer
+                            : "The chat turn failed."
+                        self.transcriptByItem[delegated.callID] = answer
+                        self.refreshTranscript()
+                        self.client?.sendResult(
+                            callID: delegated.callID,
+                            status: status,
+                            answer: answer
+                        )
+                        self.client?.respond(callID: delegated.callID)
+                        self.working = false
+                        self.status = status == "completed"
+                            ? "Answer ready in chat"
+                            : "Answer failed"
+                        self.publishVoiceActivity()
                     }
                 case .error(let message):
                     #if DEBUG
@@ -279,6 +364,8 @@ final class RealtimeCallController {
         guard self.generation == gen, !stopping, isActive, reconnectTask == nil else { return }
         status = "Reconnecting…"
         working = false
+        delegatedStatus = nil
+        cancelDelegatedTurn(notify: true)
         approval = false
         speaking = false
         client?.close()
@@ -333,10 +420,24 @@ final class RealtimeCallController {
     }
 
     func interrupt() {
-        guard let lastItemID else { return }
         let samples = audio.renderedSamples
+        // Always stop local playback first — even if the provider events have
+        // no item/response IDs to cancel, the Stop button must silence the
+        // assistant immediately.
         audio.interrupt()
-        client?.truncate(itemID: lastItemID, renderedSamples: samples, latencyMillis: 120)
+        if let responseID = activeResponseID {
+            interruptedResponseIDs.insert(responseID)
+            client?.cancel(responseID: responseID)
+            activeResponseID = nil
+        }
+        if let lastItemID {
+            interruptedItemIDs.insert(lastItemID)
+            client?.truncate(
+                itemID: lastItemID,
+                renderedSamples: samples,
+                latencyMillis: 120
+            )
+        }
         speaking = false
         outputLevel = 0
         publishVoiceActivity()
@@ -344,7 +445,10 @@ final class RealtimeCallController {
 
     func stopAssistantTurn() {
         interrupt()
+        cancelDelegatedTurn(notify: true)
         working = false
+        delegatedStatus = nil
+        approval = false
         status = "Live"
         publishVoiceActivity()
     }
@@ -352,6 +456,27 @@ final class RealtimeCallController {
     func toggleMute() {
         muted.toggle()
         if muted { inputLevel = 0 }
+        publishVoiceActivity()
+    }
+
+    /// Shows live tool/search progress from the delegated chat turn in the dock.
+    func setDelegatedStatus(_ text: String?) {
+        guard delegatedTurnActive else { return }
+        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let next = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        if delegatedStatus != next {
+            delegatedStatus = next
+        }
+    }
+
+    func setApproval(_ value: Bool) {
+        guard approval != value else { return }
+        approval = value
+        if value {
+            status = "Review the approval in chat"
+        } else if delegatedTurnActive {
+            status = "Working on your request…"
+        }
         publishVoiceActivity()
     }
 
@@ -378,12 +503,15 @@ final class RealtimeCallController {
         speakingResetTask = nil
         eventTask?.cancel()
         eventTask = nil
+        cancelDelegatedTurn(notify: true)
+        flushPendingSpeech()
         audio.finish(playEndCue: playEndCue && wasActive)
         client?.close()
         client = nil
         isActive = false
         startCuePlayed = false
         working = false
+        delegatedStatus = nil
         speaking = false
         approval = false
         inputLevel = 0
@@ -433,5 +561,39 @@ final class RealtimeCallController {
             .sorted { $0.key < $1.key }
             .map(\.value)
             .joined(separator: "\n")
+    }
+
+    private func cancelDelegatedTurn(notify: Bool) {
+        delegatedTask?.cancel()
+        delegatedTask = nil
+        let wasActive = delegatedTurnActive
+        delegatedTurnActive = false
+        delegatedStatus = nil
+        if wasActive, notify {
+            onCancelDelegatedTurn?()
+        }
+    }
+
+    private func persistSpeech(itemID: String, text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        pendingSpeech[itemID] = text
+        guard let onSpeechPersisted else { return }
+        Task { [weak self] in
+            let persisted = await onSpeechPersisted(itemID, text)
+            guard persisted, let self, self.pendingSpeech[itemID] == text else { return }
+            self.pendingSpeech.removeValue(forKey: itemID)
+        }
+    }
+
+    private func flushPendingSpeech() {
+        guard let onSpeechPersisted, !pendingSpeech.isEmpty else {
+            pendingSpeech.removeAll()
+            return
+        }
+        let snapshot = pendingSpeech
+        pendingSpeech.removeAll()
+        for (itemID, text) in snapshot {
+            Task { _ = await onSpeechPersisted(itemID, text) }
+        }
     }
 }

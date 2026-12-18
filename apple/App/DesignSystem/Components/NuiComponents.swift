@@ -391,6 +391,134 @@ enum NuiPasteboard {
     }
 }
 
+/// The shared 32 pt circle behind assistant message actions. Mirrors the
+/// compact glass-circle row used under answers.
+struct NuiMessageActionCircleModifier: ViewModifier {
+    var active = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: 32, height: 32)
+            .background {
+                // Keep every circle layer in place permanently; only opacity
+                // changes between idle and active. Swapping the background
+                // style or conditionally inserting a shape lets iOS animate
+                // the circle as if it were a transitioning view, which makes
+                // it detach and fly over the answer text.
+                ZStack {
+                    Circle()
+                        .fill(NuiColors.text.opacity(0.055))
+                    Circle()
+                        .stroke(NuiColors.border, lineWidth: 0.75)
+                    Circle()
+                        .fill(NuiColors.accentSoft)
+                        .opacity(active ? 1 : 0)
+                    Circle()
+                        .stroke(NuiColors.accent.opacity(0.35), lineWidth: 0.75)
+                        .opacity(active ? 1 : 0)
+                }
+            }
+            .shadow(color: .black.opacity(0.18), radius: 1, y: 1)
+            // Keep the icon, background circles and shadow as one geometry
+            // group. Without this, SwiftUI can animate the background layer
+            // independently of the icon when a state change lands inside an
+            // animation transaction, making the circle detach and fly away.
+            .geometryGroup()
+    }
+}
+
+/// One circular assistant-message action with a consistent icon size, color
+/// and hit target.
+struct NuiMessageActionButton<Icon: View>: View {
+    let label: String
+    var identifier: String?
+    var active = false
+    let action: () -> Void
+    let icon: () -> Icon
+
+    init(
+        label: String,
+        identifier: String? = nil,
+        active: Bool = false,
+        action: @escaping () -> Void,
+        @ViewBuilder icon: @escaping () -> Icon
+    ) {
+        self.label = label
+        self.identifier = identifier
+        self.active = active
+        self.action = action
+        self.icon = icon
+    }
+
+    var body: some View {
+        Button(action: action) {
+            icon()
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(active ? NuiColors.accentText : NuiColors.textMuted)
+                .modifier(NuiMessageActionCircleModifier(active: active))
+                .contentShape(Circle())
+        }
+        .buttonStyle(NuiPressOpacityButtonStyle())
+        .animation(nil, value: active)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
+/// A quiet press state for transcript controls: opacity only, never the
+/// system press/glass scale or spring that can make a button jump out of its
+/// row.
+struct NuiPressOpacityButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .geometryGroup()
+            .opacity(configuration.isPressed ? 0.65 : 1)
+            .animation(nil, value: configuration.isPressed)
+            // Button wraps label updates from its action in an implicit
+            // animation transaction. Suppress it inside the label itself;
+            // setting animation(nil) outside the Button is too late.
+            .transaction {
+                $0.animation = nil
+                $0.disablesAnimations = true
+            }
+    }
+}
+
+/// Copy action in the message action row, using the same circular button and
+/// checkmark feedback as the rest of the row.
+struct NuiMessageActionCopyButton: View {
+    let text: String
+    var accessibilityLabel = "Copy message"
+    var identifier: String?
+
+    @State private var copied = false
+
+    var body: some View {
+        NuiMessageActionButton(
+            label: copied ? "Copied" : accessibilityLabel,
+            identifier: identifier,
+            active: copied,
+            action: {
+                NuiPasteboard.copy(text)
+                NuiToastCenter.shared.show(NuiToastCenter.copiedMessage)
+                copied = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    copied = false
+                }
+            }
+        ) {
+            ZStack {
+                Image(systemName: "doc.on.doc")
+                    .opacity(copied ? 0 : 1)
+                Image(systemName: "checkmark")
+                    .opacity(copied ? 1 : 0)
+            }
+            .animation(nil, value: copied)
+        }
+    }
+}
+
 /// A compact copy affordance with the same copied/checkmark feedback used by
 /// the code-block header. Callers choose the icon size and tap frame so it can
 /// sit in the trailing gutter, a table header, or the message action row.
