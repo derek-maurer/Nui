@@ -455,7 +455,6 @@ struct ChatComposer: View {
                 leadingInset: DictationBarMetrics.scopeLeadingInset,
                 trailingInset: DictationBarMetrics.scopeTrailingInset
             )
-            .padding(.vertical, -6)
             .mask {
                 DotScopeControlsMask(
                     leadingClear: DictationBarMetrics.leadingControlsWidth,

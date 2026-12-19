@@ -20,12 +20,12 @@ struct DotScopeUniforms {
     float4 shape;   // current glass corner radius (pt)
 };
 
-constant float glowStrength = 0.55;
+constant float glowStrength = 0.42;
 constant float glowCentre = 28.0;                // pt from the bar's end: behind the button
 constant float glowReachIn = 34.0, glowReachLoud = 36.0, glowReachOut = 26.0;
 constant float glowHeight = 0.42;                // vertical spread, in half bar heights
 constant float glowSaturation = 1.5;
-constant float glowRest = 0.05;
+constant float glowRest = 0.04;
 
 static float3 saturate3(float3 c, float k) {
     float l = dot(c, float3(0.299, 0.587, 0.114));
@@ -54,6 +54,20 @@ static float scopeWindow(float x, float y, float r, float H, float W, float4 win
     return t * t * (3.0 - 2.0 * t);
 }
 
+// The glow feathers over a long sweep from each end and melts into the bar's
+// top and bottom, so it never reads as a band cut off at the controls.
+static float glowEnvelope(float x, float y, float r, float W, float4 window) {
+    float leftInset = window.x;
+    float rightInset = window.z > 0.0 ? window.z : window.x;
+    float feather = clamp(max(W - leftInset - rightInset, 1.0) * 0.4, 28.0, 72.0);
+    float tL = clamp((x - leftInset) / feather, 0.0, 1.0);
+    float tR = clamp(((W - x) - rightInset) / feather, 0.0, 1.0);
+    float t = min(tL, tR);
+    t = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+    float cap = r - length(float2(capEnd(x, W, r, window), y - r));
+    return t * smoothstep(0.0, max(r * 0.55, 4.0), cap);
+}
+
 // One voice's glow at p (pt): a soft ellipse centred behind its button,
 // reaching further toward the middle as it swells. Yours is on the left.
 static float glowLobe(float2 p, float W, float r, float g, bool left) {
@@ -71,9 +85,8 @@ static float4 glowAt(float2 p, float2 frag, constant DotScopeUniforms &u, bool d
     float peak = (dark ? 0.3 : 0.19) * glowStrength;
     float au = min(1.0, glowLobe(p, W, r, u.glow.x + rest, true)) * peak;
     float aa = min(1.0, glowLobe(p, W, r, u.glow.y + rest, false)) * peak;
-    float cap = r - length(float2(capEnd(p.x, W, r, u.window), p.y - r));
     float noise = fract(sin(dot(frag, float2(12.9898, 78.233))) * 43758.5453) - 0.5;   // dither against banding
-    float a = clamp((1.0 - (1.0 - au) * (1.0 - aa)) * scopeWindow(p.x, p.y, u.shape.x, u.origin.w, W, u.window, u.bar.z, u.bar.w) * smoothstep(0.5, 4.0, cap) + noise / 255.0, 0.0, 1.0);
+    float a = clamp((1.0 - (1.0 - au) * (1.0 - aa)) * glowEnvelope(p.x, p.y, r, W, u.window) + noise / 255.0, 0.0, 1.0);
     float3 cy, ca;
     if (dark) {
         cy = saturate3(mix(u.you.rgb, u.youCore.rgb, 0.5), glowSaturation);

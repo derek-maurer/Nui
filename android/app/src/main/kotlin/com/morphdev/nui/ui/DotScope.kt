@@ -103,7 +103,9 @@ fun DotMatrixScope(
         val originX = left + (openWidth - cols * pitch) / 2f
         val originY = (size.height - rows * pitch) / 2f
         val centerY = originY + rows * pitch / 2f
-        val edgeFade = 10.dp.toPx()
+        // Feather the ends across a generous span so the field melts into the
+        // controls instead of ending at a visible edge.
+        val edgeFade = (openWidth * 0.13f).coerceIn(16.dp.toPx(), 28.dp.toPx())
 
         for (column in 0 until cols) {
             val px = originX + (column + 0.5f) * pitch
