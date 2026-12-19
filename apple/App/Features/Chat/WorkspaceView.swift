@@ -743,10 +743,10 @@ private struct ChatDetailView: View {
     /// attachments fly the text bubble while the transcript scrolls the text to
     /// the top, leaving the image/file stack above the viewport.
     ///
-    /// The flight itself is the OpenCode signature: the composer's words fade
-    /// while a copy of the landed bubble grows out of them, both travelling on
-    /// a critically damped spring to the bubble's resting place. The transcript
-    /// scrolls on the same clock, so the list and the bubble are one motion.
+    /// The flight itself is the OpenCode signature: the landed bubble, already
+    /// at its final size, travels from the composer's words to its resting
+    /// place on a critically damped spring. The transcript scrolls on the same
+    /// clock, so the list and the bubble are one motion.
     private func beginSendFlight(_ flight: ChatSendFlight) {
         sendFlightDeadline?.cancel()
         sendFlightDeadline = nil
@@ -773,7 +773,7 @@ private struct ChatDetailView: View {
             messageID: flight.messageID,
             content: message.content,
             sourceFrame: flight.sourceFrame,
-            destinationFrame: flight.sourceFrame,
+            destinationFrame: .zero,
             startedAt: nil,
             slowmo: slowmo
         )
@@ -2035,11 +2035,11 @@ private struct ChatTranscriptFrameKey: PreferenceKey {
     }
 }
 
-/// A send that is still in the air. The words leave the composer and a copy of
-/// the landed bubble grows out of them, both on one critically damped spring,
-/// while the transcript scrolls to the same spot on the same clock. `startedAt`
-/// is nil until the sent row reports its frame, so the words wait in the
-/// composer until there is something to land on.
+/// A send that is still in the air. The landed bubble, already at its final
+/// size, travels from the composer's words to its resting place on one
+/// critically damped spring while the transcript scrolls on the same clock.
+/// `startedAt` is nil until the sent row reports its frame, so the bubble stays
+/// hidden until its final size and landing spot are known.
 private struct SendFlightOverlay: Equatable, Sendable {
     let sequence: Int
     let messageID: String
@@ -2066,51 +2066,52 @@ private struct SendFlightOverlayView: View {
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let progress = overlay.progress(at: timeline.date)
             GeometryReader { geometry in
-                let origin = geometry.frame(in: .global).origin
-                let source = overlay.sourceFrame
-                let destination = overlay.destinationFrame
-                // Start the bubble at its final size, with its first text line
-                // where the composer's text was. The bubble then only travels:
-                // no scaling and no second text layout, so words never reflow.
-                let start = CGRect(
-                    x: source.minX + 2 - NuiSpacing.md,
-                    y: source.minY - NuiSpacing.sm,
-                    width: destination.width,
-                    height: destination.height
-                )
-                let bubbleFrame = start.interpolated(
-                    to: destination,
-                    progress: progress
-                )
-                let center = CGPoint(
-                    x: bubbleFrame.midX - origin.x,
-                    y: bubbleFrame.midY - origin.y
-                )
-
-                ZStack {
-                    // The bubble exists for the whole flight; only its
-                    // surface fades in. There is exactly one copy of the
-                    // words, laid out at the final bubble width, so line
-                    // breaks can never swap mid-animation.
-                    RoundedRectangle(
-                        cornerRadius: NuiRadius.lg,
-                        style: .continuous
+                if overlay.startedAt != nil {
+                    let progress = overlay.progress(at: timeline.date)
+                    let origin = geometry.frame(in: .global).origin
+                    let source = overlay.sourceFrame
+                    let destination = overlay.destinationFrame
+                    // The bubble has its final size from the first frame. Only
+                    // its position moves: its first text line starts where the
+                    // composer's text was and travels to the landed bubble's
+                    // corner, so the words never reflow or rescale in flight.
+                    let startX = source.minX + 2 - NuiSpacing.md
+                    let startY = source.minY - NuiSpacing.sm
+                    let x = startX + (destination.minX - startX) * progress
+                    let y = startY + (destination.minY - startY) * progress
+                    let center = CGPoint(
+                        x: x + destination.width / 2 - origin.x,
+                        y: y + destination.height / 2 - origin.y
                     )
-                    .fill(NuiColors.surfaceMuted)
-                    .frame(
-                        width: max(destination.width, 1),
-                        height: max(destination.height, 1)
-                    )
-                    .position(center)
-                    .opacity(smoothstep(0.08, 0.7, progress))
 
-                    landingText
+                    ZStack {
+                        // The bubble exists for the whole flight; only its
+                        // surface fades in. There is exactly one copy of the
+                        // words, laid out at the final bubble width, so line
+                        // breaks can never swap mid-animation.
+                        RoundedRectangle(
+                            cornerRadius: NuiRadius.lg,
+                            style: .continuous
+                        )
+                        .fill(NuiColors.surfaceMuted)
+                        .frame(
+                            width: max(destination.width, 1),
+                            height: max(destination.height, 1)
+                        )
                         .position(center)
+                        .opacity(smoothstep(0.08, 0.7, progress))
+
+                        landingText
+                            .position(center)
+                    }
                 }
             }
         }
+        // The flight is driven entirely by the timeline, so no ambient
+        // animation (such as the transcript's scroll spring) may interpolate
+        // the overlay's layout and make its width lag behind the final size.
+        .transaction { $0.animation = nil }
     }
 
     private func smoothstep(
@@ -2123,8 +2124,8 @@ private struct SendFlightOverlayView: View {
     }
 
     /// The real bubble's text, laid out at its final width from the first
-    /// frame. The whole block scales and travels with the bubble, so words
-    /// never reflow or trade places during the flight.
+    /// frame. The whole block travels with the bubble, so words never reflow
+    /// or trade places during the flight.
     private var landingText: some View {
         UserMessageBubbleFace(text: overlay.content)
             .frame(
@@ -2164,16 +2165,6 @@ private extension CGRect {
             && abs(minY - other.minY) < tolerance
             && abs(width - other.width) < tolerance
             && abs(height - other.height) < tolerance
-    }
-
-    func interpolated(to other: CGRect, progress: CGFloat) -> CGRect {
-        let fraction = min(max(progress, 0), 1)
-        return CGRect(
-            x: minX + (other.minX - minX) * fraction,
-            y: minY + (other.minY - minY) * fraction,
-            width: width + (other.width - width) * fraction,
-            height: height + (other.height - height) * fraction
-        )
     }
 }
 
