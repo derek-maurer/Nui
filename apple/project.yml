@@ -16,7 +16,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "31"
+    CURRENT_PROJECT_VERSION: "33"
 
 targets:
   Nui-iOS:
@@ -31,7 +31,7 @@ targets:
       properties:
         CFBundleDisplayName: Nui
         CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "31"
+        CFBundleVersion: "33"
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.productivity
         NSSupportsLiveActivities: true
@@ -106,7 +106,7 @@ targets:
       properties:
         CFBundleDisplayName: Nui Share
         CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "31"
+        CFBundleVersion: "33"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
@@ -140,7 +140,7 @@ targets:
       properties:
         CFBundleDisplayName: Nui
         CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "31"
+        CFBundleVersion: "33"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
@@ -169,7 +169,7 @@ targets:
       properties:
         CFBundleDisplayName: Nui
         CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "31"
+        CFBundleVersion: "33"
         ITSAppUsesNonExemptEncryption: false
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.morphdev.nui

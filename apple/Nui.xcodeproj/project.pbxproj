@@ -127,6 +127,7 @@
 		93F8C59230D8CE637CA345A5 /* RealtimeCallController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD62BF9D88C6854EBED8D47C /* RealtimeCallController.swift */; };
 		9405110DD625FED9704D4945 /* WatchSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25FFB8AB8E77FC23825F1234 /* WatchSync.swift */; };
 		944E376F0743539C1491C8AB /* ReadAloudBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B772D33C9983174F625E9FB /* ReadAloudBanner.swift */; };
+		98ABCAE590ED6756A086B15F /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19BF57F537DDDA58E07B7874 /* CameraPicker.swift */; };
 		9944056D1C07DAEED1F83112 /* WatchSpeaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF320BB15E897E2409C7027D /* WatchSpeaker.swift */; };
 		9A31FA42971EDA8FCC6DAEDC /* ChatComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7EB5427459687B837D8959 /* ChatComposer.swift */; };
 		9B6BF58AB2B4B10260A8AE75 /* NuiIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A462A942B4E0D801FC16E10F /* NuiIntents.swift */; };
@@ -190,6 +191,7 @@
 		E291BD3D0E2CA1247F2EFAEB /* AccountSwitcherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E3C7F13B1BF6379E4BF1822 /* AccountSwitcherView.swift */; };
 		E2B19DA86A5A23437E544D88 /* WatchChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3161871D7EADC827168E5E9D /* WatchChatView.swift */; };
 		E2EC7234711A9006697BCF64 /* AutomationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB825CDF771618397FEA968 /* AutomationsView.swift */; };
+		E32E3251D30B4D1E056F6655 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19BF57F537DDDA58E07B7874 /* CameraPicker.swift */; };
 		E4FC37697D5EC2C94554F649 /* NuiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532A9E490D46860D0EAEC1C0 /* NuiApp.swift */; };
 		E57C6A9CFB054B243F27B67D /* DotScopeSimulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F927F3730633D1DDAAB75DD /* DotScopeSimulation.swift */; };
 		E6C5A4B256947A09932C39CD /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA4E0F6D943FD1CD7476A62 /* WorkspaceView.swift */; };
@@ -282,6 +284,7 @@
 		1102146F9572868219AAAEC6 /* WatchVoiceScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchVoiceScope.swift; sourceTree = "<group>"; };
 		1727D21109F10FFB111AD399 /* ModelPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelPicker.swift; sourceTree = "<group>"; };
 		19342AEB114DF56AB3A9E8FF /* NuiLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuiLiveActivityWidget.swift; sourceTree = "<group>"; };
+		19BF57F537DDDA58E07B7874 /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
 		1B296FDA256AA0D416970888 /* PhoneWatchSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWatchSync.swift; sourceTree = "<group>"; };
 		1B772D33C9983174F625E9FB /* ReadAloudBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadAloudBanner.swift; sourceTree = "<group>"; };
 		1EB825CDF771618397FEA968 /* AutomationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationsView.swift; sourceTree = "<group>"; };
@@ -606,6 +609,7 @@
 				4EA26ABE8A1165E21F8E0974 /* AttachmentImageSupport.swift */,
 				81718C381D28ABD33C1535E6 /* AttachmentProcessor.swift */,
 				05C5831B658A72BA38E64CF6 /* AttachmentThumbnail.swift */,
+				19BF57F537DDDA58E07B7874 /* CameraPicker.swift */,
 				A1FF104A45401C3F6E32F241 /* ChatErrorCard.swift */,
 				4E69C2FF33248EF88BBC5297 /* ChatMediaPreviews.swift */,
 				B32847A2512C94DE5C0C781B /* CitationTextView.swift */,
@@ -1038,6 +1042,7 @@
 				ADB6AB230EA16FCF8C32F483 /* AutomationsView.swift in Sources */,
 				4353C99B5BBB67EEA5324F9D /* BackendAdminModel.swift in Sources */,
 				172FC73773F81F8CDB679CEC /* BackendSettingsView.swift in Sources */,
+				E32E3251D30B4D1E056F6655 /* CameraPicker.swift in Sources */,
 				9A31FA42971EDA8FCC6DAEDC /* ChatComposer.swift in Sources */,
 				B998DDE253ACE4181A3E79FE /* ChatEmptyState.swift in Sources */,
 				28EE3DF0D1C4F609251DECD3 /* ChatErrorCard.swift in Sources */,
@@ -1118,6 +1123,7 @@
 				E2EC7234711A9006697BCF64 /* AutomationsView.swift in Sources */,
 				CDA28D6B0F26073361BCA0CA /* BackendAdminModel.swift in Sources */,
 				41C757E0131D6193F62F369D /* BackendSettingsView.swift in Sources */,
+				98ABCAE590ED6756A086B15F /* CameraPicker.swift in Sources */,
 				B700AC80718A5AC2228F8AE9 /* ChatComposer.swift in Sources */,
 				30E2E49DBADEDE728A49B7DD /* ChatEmptyState.swift in Sources */,
 				F6B605B222E635767069116D /* ChatErrorCard.swift in Sources */,
@@ -1320,7 +1326,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 33;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -1483,7 +1489,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 33;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

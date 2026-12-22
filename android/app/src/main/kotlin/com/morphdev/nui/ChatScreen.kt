@@ -2,10 +2,17 @@ package com.morphdev.nui
 
 import com.morphdev.nui.core.backends.openwebui.ChatMessage
 import android.Manifest
+import android.app.Activity
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -80,6 +87,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
@@ -164,6 +172,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -191,10 +200,29 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
+import java.io.File
 
 internal val WIDE_SHELL_MIN_WIDTH = 840.dp
 
 internal fun useWideShell(width: Dp): Boolean = width >= WIDE_SHELL_MIN_WIDTH
+
+/// `ActivityResultContracts.TakePicture` builds the camera intent without URI
+/// grants, so FileProvider output fails on modern Android. Add the read/write
+/// flags and ClipData so the camera app can write the captured JPEG.
+private class TakePhotoWithPermission : ActivityResultContract<Uri, Boolean>() {
+    override fun createIntent(context: Context, input: Uri): Intent =
+        Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, input)
+            clipData = ClipData.newRawUri("camera-output", input)
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Boolean =
+        resultCode == Activity.RESULT_OK
+}
 
 @Composable
 fun ChatScreen(model: NuiViewModel) {
@@ -208,6 +236,7 @@ fun ChatScreen(model: NuiViewModel) {
     }
 
     val context = LocalContext.current
+    val toast = LocalNuiToast.current
     val oauthContext = context
     LaunchedEffect(model.gatewayOAuthUrl) {
         val url = model.gatewayOAuthUrl
@@ -337,6 +366,49 @@ fun ChatScreen(model: NuiViewModel) {
     val photoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri -> uri?.let(::addFile) }
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+    val takePhotoLauncher = rememberLauncherForActivityResult(
+        TakePhotoWithPermission(),
+    ) { success ->
+        val file = pendingCameraFile
+        pendingCameraFile = null
+        if (file != null) {
+            if (success) {
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+                addFile(uri)
+            }
+            file.delete()
+        }
+    }
+    fun takePhoto() {
+        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            toast.show("No camera is available.")
+            return
+        }
+        val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
+        val file = runCatching {
+            File.createTempFile("camera-", ".jpg", dir)
+        }.getOrNull()
+        if (file == null) {
+            toast.show("The camera could not be opened.")
+            return
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+        pendingCameraFile = file
+        runCatching { takePhotoLauncher.launch(uri) }.onFailure {
+            pendingCameraFile = null
+            file.delete()
+            toast.show("No camera app is available.")
+        }
+    }
     LaunchedEffect(model.pendingVoiceLaunch) {
         if (!model.pendingVoiceLaunch) return@LaunchedEffect
         model.consumeVoiceLaunch()
@@ -400,6 +472,7 @@ fun ChatScreen(model: NuiViewModel) {
                         onOpenDrawer = null,
                         onAttach = { attachLauncher.launch("*/*") },
                         onPickPhotos = { photoLauncher.launch("image/*") },
+                        onTakePhoto = ::takePhoto,
                         onStartDictation = ::startDictation,
                         onHandsFree = ::startVoice,
                     )
@@ -452,6 +525,7 @@ fun ChatScreen(model: NuiViewModel) {
                     onOpenDrawer = { model.openConversationList() },
                     onAttach = { attachLauncher.launch("*/*") },
                     onPickPhotos = { photoLauncher.launch("image/*") },
+                    onTakePhoto = ::takePhoto,
                     onStartDictation = ::startDictation,
                     onHandsFree = ::startVoice,
                 )
@@ -553,6 +627,7 @@ private fun ChatBody(
     onOpenDrawer: (() -> Unit)?,
     onAttach: () -> Unit,
     onPickPhotos: () -> Unit,
+    onTakePhoto: () -> Unit,
     onStartDictation: () -> Unit,
     onHandsFree: () -> Unit,
 ) {
@@ -822,6 +897,7 @@ private fun ChatBody(
                 voice = voice,
                 onAttach = onAttach,
                 onPickPhotos = onPickPhotos,
+                onTakePhoto = onTakePhoto,
                 onStartDictation = onStartDictation,
                 onHandsFree = {
                     voice.stopSpeaking()
@@ -971,6 +1047,7 @@ private fun ChatComposerBar(
     voice: VoiceController,
     onAttach: () -> Unit,
     onPickPhotos: () -> Unit,
+    onTakePhoto: () -> Unit,
     onStartDictation: () -> Unit,
     onHandsFree: () -> Unit,
     onSend: () -> Unit,
@@ -1309,6 +1386,14 @@ private fun ChatComposerBar(
                                     onClick = {
                                         optionsExpanded = false
                                         onPickPhotos()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.nui_take_photo)) },
+                                    leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null) },
+                                    onClick = {
+                                        optionsExpanded = false
+                                        onTakePhoto()
                                     },
                                 )
                                 if (model.webSearchAvailable) {

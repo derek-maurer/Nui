@@ -3,6 +3,10 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
+#if os(iOS)
+import AVFoundation
+#endif
+
 /// Two-row composer matching the Electron app: text field on top, then a
 /// controls row with the options menu, model pill, and a single trailing action
 /// (send / stop / voice).
@@ -11,6 +15,9 @@ struct ChatComposer: View {
     @Environment(\.nuiChatTextScale) private var chatTextScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var fileImporterPresented = false
+    #if os(iOS)
+    @State private var cameraPresented = false
+    #endif
     @State private var optionsPresented = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var attachmentError: String?
@@ -117,6 +124,20 @@ struct ChatComposer: View {
         ) { result in
             handleFileImport(result)
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $cameraPresented) {
+            CameraPicker(
+                onImage: { image in
+                    cameraPresented = false
+                    addCapturedPhoto(image)
+                },
+                onCancel: {
+                    cameraPresented = false
+                }
+            )
+            .ignoresSafeArea()
+        }
+        #endif
         .onDrop(
             of: [.fileURL, .image],
             isTargeted: $isDropTargeted
@@ -504,6 +525,15 @@ struct ChatComposer: View {
     }
 
     private var optionsMenu: some View {
+        ScrollView {
+            optionsMenuContent
+        }
+        .frame(width: 280)
+        .frame(maxHeight: 420)
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var optionsMenuContent: some View {
         VStack(alignment: .leading, spacing: 1) {
             optionRow("Choose File", systemImage: "folder") {
                 optionsPresented = false
@@ -514,6 +544,18 @@ struct ChatComposer: View {
                 optionLabel("Add Photos", systemImage: "photo")
             }
             .buttonStyle(.plain)
+
+            #if os(iOS)
+            if CameraPicker.isAvailable {
+                Button {
+                    takePhoto()
+                } label: {
+                    optionLabel("Take Photo", systemImage: "camera")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("chat.takePhoto")
+            }
+            #endif
 
             if model.webSearchAvailable {
                 Divider()
@@ -565,8 +607,8 @@ struct ChatComposer: View {
             }
 
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
-        .frame(width: 280)
     }
 
     private var webSearchRow: some View {
@@ -780,6 +822,50 @@ struct ChatComposer: View {
     }
 
     // MARK: - Actions
+
+    #if os(iOS)
+    private func takePhoto() {
+        optionsPresented = false
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            cameraPresented = true
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                Task { @MainActor in
+                    if granted {
+                        cameraPresented = true
+                    } else {
+                        attachmentError = "Camera access is off. Enable it in Settings to take photos."
+                    }
+                }
+            }
+        case .denied, .restricted:
+            attachmentError = "Camera access is off. Enable it in Settings to take photos."
+        @unknown default:
+            cameraPresented = true
+        }
+    }
+
+    private func addCapturedPhoto(_ image: UIImage) {
+        guard let data = image.jpegData(compressionQuality: 0.92) else {
+            attachmentError = "The photo could not be added."
+            return
+        }
+        do {
+            model.addAttachment(
+                try AttachmentProcessor.fromData(
+                    data,
+                    name: "Camera Photo.jpg",
+                    mimeType: "image/jpeg"
+                )
+            )
+            attachmentError = nil
+        } catch {
+            attachmentError = (error as? NuiError)?.userMessage
+                ?? "The photo could not be added."
+        }
+    }
+    #endif
 
     private func handleFileImport(_ result: Result<[URL], Error>) {
         do {

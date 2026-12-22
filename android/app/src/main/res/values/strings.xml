@@ -12,6 +12,7 @@
     <string name="nui_active">Active</string>
     <string name="nui_add_attachment_or_option">Add attachment or option</string>
     <string name="nui_add_photo">Add photo</string>
+    <string name="nui_take_photo">Take photo</string>
     <string name="nui_allow">Allow</string>
     <string name="nui_approval_required">Approval required</string>
     <string name="nui_approve">Approve</string>
