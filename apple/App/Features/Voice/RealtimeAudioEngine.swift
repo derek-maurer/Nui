@@ -246,20 +246,8 @@ final class RealtimeAudioEngine {
     }
 
     private func requestPermission() async -> Bool {
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        switch session.recordPermission {
-        case .granted:
-            return true
-        case .denied:
-            return false
-        default:
-            return await withCheckedContinuation { continuation in
-                session.requestRecordPermission { granted in
-                    continuation.resume(returning: granted)
-                }
-            }
-        }
+        #if os(iOS) || os(watchOS)
+        return await AVAudioApplication.requestRecordPermission()
         #else
         return await AVCaptureDevice.requestAccess(for: .audio)
         #endif

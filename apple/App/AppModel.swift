@@ -158,8 +158,39 @@ final class AppModel {
         didSet {
             guard oldValue != selectedModelID else { return }
             persistSelectedModel()
+            syncWatchConnection()
         }
     }
+
+    /// The active connection sent to the paired Apple Watch companion.
+    var watchSyncPayload: NuiWatchConnectionPayload? {
+        guard let profile, let token, !token.isEmpty else { return nil }
+        return NuiWatchConnectionPayload(
+            connection: profile,
+            token: token,
+            accountID: account?.id.rawValue,
+            accountLabel: account?.label,
+            selectedModelID: selectedModelID,
+            syncedAt: Date()
+        )
+    }
+
+    private func syncWatchConnection() {
+        #if os(iOS)
+        PhoneWatchSync.shared.sync(payload: watchSyncPayload)
+        #endif
+    }
+
+    func syncWatchInForeground() {
+        syncWatchConnection()
+    }
+
+    private func clearWatchConnection() {
+        #if os(iOS)
+        PhoneWatchSync.shared.clear()
+        #endif
+    }
+
     var composerText = ""
     var searchText = ""
     var settingsPresented = false
@@ -392,6 +423,7 @@ final class AppModel {
             || !loaded.contains(where: { $0.id == selectedModelID }) {
             selectedModelID = loaded.first?.id
         }
+        syncWatchConnection()
     }
 
     private func persistSelectedModel() {
@@ -2343,6 +2375,7 @@ final class AppModel {
                     token: credentials.token
                 )
                 phase = .workspace
+                syncWatchConnection()
                 await loadModels()
                 return
             }
@@ -2353,6 +2386,7 @@ final class AppModel {
             }
 
             token = storedToken
+            syncWatchConnection()
 
             let api = try OpenWebUIClient(
                 baseURL: profile.baseURL,
@@ -2450,6 +2484,7 @@ final class AppModel {
             account = newAccount
             refreshModelPreferences()
             token = trimmedKey.nilIfEmpty
+            syncWatchConnection()
             client = nil
             directClient = try DirectClientFactory.make(
                 profile: newProfile,
@@ -2540,6 +2575,7 @@ final class AppModel {
         account = target
         refreshModelPreferences()
         token = credentials.token
+        syncWatchConnection()
         client = nil
         directClient = nil
         ollamaClient = nil
@@ -2636,6 +2672,7 @@ final class AppModel {
             account = newAccount
             refreshModelPreferences()
             token = result.token
+            syncWatchConnection()
             client = try OpenWebUIClient(
                 baseURL: profile.baseURL,
                 token: result.token,
@@ -2676,6 +2713,7 @@ final class AppModel {
                 scope: account.scope
             )
             token = trimmed.nilIfEmpty
+            syncWatchConnection()
             client = nil
             directClient = direct
             try configureConcreteDirectClients(
@@ -4754,6 +4792,7 @@ final class AppModel {
             try vault.deleteCredentials(scope: account.scope)
         }
         token = nil
+        clearWatchConnection()
         client = nil
         directClient = nil
         ollamaClient = nil
@@ -4804,6 +4843,7 @@ final class AppModel {
         profile = nil
         account = nil
         token = nil
+        clearWatchConnection()
         client = nil
         directClient = nil
         ollamaClient = nil

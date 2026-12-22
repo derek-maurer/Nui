@@ -32,6 +32,24 @@ private struct ToolbarVerticalEdgeReader<Content: View>: View {
         content(edge)
     }
 }
+
+/// Observes the Duo hinge so the closed outer display can always use the
+/// phone shell, regardless of what window size the cover reports while rotated.
+@available(iOS 27.1, *)
+private struct DeviceHingeReader<Content: View>: View {
+    @Binding var isClosed: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .onHingeChange { _, context in
+                let closed = context.hinge?.status == .closed
+                if isClosed != closed {
+                    isClosed = closed
+                }
+            }
+    }
+}
 #endif
 
 #if os(macOS)
@@ -58,6 +76,7 @@ struct WorkspaceView: View {
     #endif
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var isHingeClosed = false
     @State private var drawerOpen = false
     @State private var searchPresented = false
     /// A blank conversation already is a new chat, so the toolbar's New Chat
@@ -71,17 +90,13 @@ struct WorkspaceView: View {
         GeometryReader { geometry in
             #if os(iOS)
             if #available(iOS 27.1, *) {
-                ToolbarVerticalEdgeReader { edge in
-                    if usesPhoneLayout(width: geometry.size.width) {
-                        phoneWorkspace(verticalToolbarEdge: edge)
-                    } else {
-                        splitWorkspace
+                DeviceHingeReader(isClosed: $isHingeClosed) {
+                    ToolbarVerticalEdgeReader { edge in
+                        workspaceLayout(size: geometry.size, verticalToolbarEdge: edge)
                     }
                 }
-            } else if usesPhoneLayout(width: geometry.size.width) {
-                phoneWorkspace(verticalToolbarEdge: nil)
             } else {
-                splitWorkspace
+                workspaceLayout(size: geometry.size, verticalToolbarEdge: nil)
             }
             #else
             splitWorkspace
@@ -179,22 +194,62 @@ struct WorkspaceView: View {
     }
 
     #if os(iOS)
+    @ViewBuilder
+    private func workspaceLayout(
+        size: CGSize,
+        verticalToolbarEdge: HorizontalEdge?
+    ) -> some View {
+        if usesPhoneLayout(size: size) {
+            phoneWorkspace(verticalToolbarEdge: verticalToolbarEdge)
+        } else {
+            splitWorkspace
+        }
+    }
+
     /// A split view in a compact size class collapses to a single full-width
     /// column, so the chat would sit behind the conversation list. Use the
     /// phone shell (chat root plus drawer) for compact windows even when they
     /// are wide enough for two columns in a regular size class.
-    private func usesPhoneLayout(width: CGFloat) -> Bool {
-        horizontalSizeClass == .compact || width < 700
+    ///
+    /// The Duo's small outer display also always uses the phone shell while
+    /// the hinge is closed. The folded state is authoritative (the cover can
+    /// report landscape window sizes that look wide enough for a split view);
+    /// the short-side check keeps the same result if the hinge update hasn't
+    /// arrived yet. The unfolded inner display's short side is ~669 pt, so it
+    /// stays on the split layout in landscape.
+    private func usesPhoneLayout(size: CGSize) -> Bool {
+        isHingeClosed
+            || screenIsCompactDisplay
+            || horizontalSizeClass == .compact
+            || size.width < 700
+            || min(size.width, size.height) < 600
+    }
+
+    /// The active scene's real display size. The cover display is the only
+    /// small screen on a phone; relying on it as well as the layout geometry
+    /// keeps the closed cover on the phone shell even if the window size is
+    /// momentarily reported in the unfolded display's coordinates.
+    private var screenIsCompactDisplay: Bool {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+            ?? scenes.first
+        else { return false }
+        let screenSize = scene.screen.bounds.size
+        return min(screenSize.width, screenSize.height) < 600
     }
 
     /// The Duo's inner display keeps the phone idiom but reports a regular
     /// width class in both poses. Portrait uses horizontal system bars, so
     /// `toolbarVerticalEdge` is nil there even though it is still a Duo. That
     /// pose wants a native top toolbar too, not the slab iPhone's floating
-    /// header below the status area.
-    private var isDuoInnerDisplay: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone
+    /// header below the status area. The closed cover display keeps the
+    /// vertical Duo toolbar instead.
+    private func isDuoInnerDisplay(size: CGSize) -> Bool {
+        !isHingeClosed
+            && !screenIsCompactDisplay
+            && UIDevice.current.userInterfaceIdiom == .phone
             && horizontalSizeClass == .regular
+            && min(size.width, size.height) >= 600
     }
 
     /// Phone layout: the chat is the root screen, and the conversation list is a
@@ -204,8 +259,14 @@ struct WorkspaceView: View {
     ) -> some View {
         GeometryReader { geometry in
             let drawerWidth = min(max(geometry.size.width * 0.84, 280), 380)
+            // The Duo's vertical system bar moves to the leading edge in cover
+            // landscape, so the safe-area content origin shifts right. A closed
+            // drawer offset relative to the content origin otherwise leaves its
+            // trailing strip peeking over the system bar area on the left.
+            let leadingInset = max(0, geometry.frame(in: .global).minX)
             let usesVerticalToolbar = verticalToolbarEdge != nil
-            let usesNativeToolbar = usesVerticalToolbar || isDuoInnerDisplay
+            let usesNativeToolbar = usesVerticalToolbar
+                || isDuoInnerDisplay(size: geometry.size)
 
             ZStack(alignment: .leading) {
                 NavigationStack {
@@ -280,7 +341,7 @@ struct WorkspaceView: View {
                 )
                 .frame(width: drawerWidth)
                 .frame(maxHeight: .infinity)
-                .offset(x: drawerOpen ? 0 : -drawerWidth - 24)
+                .offset(x: drawerOpen ? 0 : -drawerWidth - 24 - leadingInset)
                 .shadow(color: .black.opacity(drawerOpen ? 0.22 : 0), radius: 22, x: 10)
                 .accessibilityHidden(!drawerOpen)
             }
@@ -1475,6 +1536,9 @@ private struct ChatTranscript: View {
             }
             .coordinateSpace(name: Self.scrollSpace)
             .scrollDismissesKeyboard(.immediately)
+            .modifier(ChatScrollGeometryObserver { snapshot in
+                noteScrollGeometry(snapshot)
+            })
             .onPreferenceChange(ChatContentHeightKey.self) { contentHeight = $0 }
             .onPreferenceChange(ChatViewportHeightKey.self) { viewportHeight = $0 }
             .onPreferenceChange(ChatBottomAnchorFramesKey.self) { noteBottomAnchor($0) }
@@ -1773,10 +1837,71 @@ private struct ChatTranscript: View {
         }
     }
 
+    /// On iOS 18+/macOS 15+ the scroll geometry reports the offset and how far
+    /// the end sits below the viewport directly. That keeps Jump to latest
+    /// accurate even when the LazyVStack has not built the bottom anchor (short
+    /// viewports, long transcripts) and across a rotation that moves the end
+    /// below the viewport.
+    private func noteScrollGeometry(_ snapshot: ChatScrollGeometrySnapshot) {
+        let tracker = jumpTracking
+        let previousOffset = tracker.geometryOffsetY
+        let previousSize = tracker.geometryViewportSize
+        let wasTracking = tracker.hasGeometrySnapshot
+        tracker.geometryOffsetY = snapshot.offsetY
+        tracker.geometryDistance = snapshot.distanceFromEnd
+        tracker.geometryViewportSize = CGSize(
+            width: snapshot.width,
+            height: snapshot.height
+        )
+        tracker.hasGeometrySnapshot = true
+
+        if snapshot.distanceFromEnd <= Self.jumpAtBottomDistance {
+            tracker.upwardTravel = 0
+            if showsJumpToLatest { showsJumpToLatest = false }
+            return
+        }
+
+        let viewportChanged = previousSize.map {
+            abs($0.width - snapshot.width) > 1 || abs($0.height - snapshot.height) > 1
+        } ?? false
+        let widthChanged = previousSize.map {
+            abs($0.width - snapshot.width) > 1
+        } ?? false
+        if viewportChanged {
+            tracker.suppress(until: Date().addingTimeInterval(0.35))
+        }
+        if wasTracking, let previousOffset {
+            // Moving toward the start of the transcript decreases contentOffset.
+            let delta = previousOffset - snapshot.offsetY
+            if delta > 0.5, !isJumpTrackingSuppressed {
+                tracker.upwardTravel += delta
+            }
+        }
+        if widthChanged,
+           snapshot.distanceFromEnd > ChatJumpTracking.leaveDistance,
+           !isStreaming,
+           sendFlight == nil,
+           !followsOpening {
+            // Rotating to a shorter viewport can leave the end below the
+            // screen without the reader's hand moving; the transcript is
+            // genuinely away from the end now, so offer the jump again.
+            tracker.upwardTravel = max(tracker.upwardTravel, snapshot.distanceFromEnd)
+            showJumpToLatest()
+            return
+        }
+        guard snapshot.distanceFromEnd > ChatJumpTracking.leaveDistance,
+              tracker.upwardTravel > ChatJumpTracking.leaveDistance,
+              !isJumpTrackingSuppressed
+        else { return }
+        showJumpToLatest()
+    }
+
     /// The end's frame in both the viewport and the content gives the list's
     /// own offset: content growing above cancels between them, so only the
-    /// reader's hand shows as travel toward the top.
+    /// reader's hand shows as travel toward the top. Used before the scroll
+    /// geometry API is available.
     private func noteBottomAnchor(_ frames: ChatBottomAnchorFrames?) {
+        guard !jumpTracking.hasGeometrySnapshot else { return }
         let appeared = jumpTracking.bottomAnchorMaxY == nil && frames != nil
         jumpTracking.bottomAnchorMaxY = frames?.scrollY
         if let frames {
@@ -1805,6 +1930,13 @@ private struct ChatTranscript: View {
     }
 
     private func refreshJumpToLatest() {
+        if jumpTracking.hasGeometrySnapshot, let distance = jumpTracking.geometryDistance {
+            if distance <= Self.jumpAtBottomDistance {
+                jumpTracking.upwardTravel = 0
+                if showsJumpToLatest { showsJumpToLatest = false }
+            }
+            return
+        }
         guard viewportHeight > 0,
               let maxY = jumpTracking.bottomAnchorMaxY
         else { return }
@@ -1837,6 +1969,37 @@ private struct ChatTranscript: View {
     }
 }
 
+private struct ChatScrollGeometrySnapshot: Equatable {
+    var offsetY: CGFloat
+    var distanceFromEnd: CGFloat
+    var width: CGFloat
+    var height: CGFloat
+}
+
+private struct ChatScrollGeometryObserver: ViewModifier {
+    let onChange: (ChatScrollGeometrySnapshot) -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            content.onScrollGeometryChange(
+                for: ChatScrollGeometrySnapshot.self
+            ) { geometry in
+                ChatScrollGeometrySnapshot(
+                    offsetY: geometry.contentOffset.y,
+                    distanceFromEnd: max(0, geometry.contentSize.height - geometry.visibleRect.maxY),
+                    width: geometry.containerSize.width,
+                    height: geometry.containerSize.height
+                )
+            } action: { _, snapshot in
+                onChange(snapshot)
+            }
+        } else {
+            content
+        }
+    }
+}
+
 /// Jump to latest's per-frame scroll bookkeeping. A plain reference type, so
 /// following a drag doesn't invalidate the whole transcript on every frame.
 private final class ChatJumpTracking {
@@ -1849,6 +2012,11 @@ private final class ChatJumpTracking {
     /// OpenCode's browsing mode begins past `leaveDistance`.
     var upwardTravel: CGFloat = 0
     var suppressUntil = Date.distantPast
+    /// ScrollGeometry-derived state (iOS 18+ / macOS 15+).
+    var hasGeometrySnapshot = false
+    var geometryOffsetY: CGFloat?
+    var geometryDistance: CGFloat?
+    var geometryViewportSize: CGSize?
 
     var leftTheBottom: Bool { upwardTravel > Self.leaveDistance }
 
@@ -1861,6 +2029,10 @@ private final class ChatJumpTracking {
         bottomAnchorMaxY = nil
         upwardTravel = 0
         suppressUntil = .distantPast
+        hasGeometrySnapshot = false
+        geometryOffsetY = nil
+        geometryDistance = nil
+        geometryViewportSize = nil
     }
 }
 

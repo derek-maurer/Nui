@@ -25,9 +25,19 @@ enum VoiceAudioSession {
     static var isActive: Bool { !leases.isEmpty }
 
     static func acquire(_ profile: Profile) throws -> Lease {
-        #if os(iOS)
+        #if os(iOS) || os(watchOS)
         let session = AVAudioSession.sharedInstance()
         if leases.isEmpty || currentProfile != profile {
+            #if os(watchOS)
+            // watchOS has no receiver to route away from, so `.defaultToSpeaker`
+            // is unavailable; Bluetooth HFP arrives in watchOS 11.
+            var options: AVAudioSession.CategoryOptions = [.mixWithOthers]
+            if #available(watchOS 11.0, *) {
+                options.insert(.allowBluetoothHFP)
+            }
+            let mode: AVAudioSession.Mode = profile == .realtime ? .voiceChat : .default
+            try session.setCategory(.playAndRecord, mode: mode, options: options)
+            #else
             switch profile {
             case .standardVoice:
                 try session.setCategory(
@@ -42,6 +52,7 @@ enum VoiceAudioSession {
                     options: [.defaultToSpeaker, .allowBluetoothHFP, .mixWithOthers]
                 )
             }
+            #endif
             try session.setActive(true)
             currentProfile = profile
         } else {
@@ -63,7 +74,7 @@ enum VoiceAudioSession {
     /// category or route.
     static func ensureActive() throws {
         guard !leases.isEmpty else { return }
-        #if os(iOS)
+        #if os(iOS) || os(watchOS)
         try AVAudioSession.sharedInstance().setActive(true)
         #endif
     }
@@ -72,7 +83,7 @@ enum VoiceAudioSession {
         guard leases.remove(lease.id) != nil else { return }
         guard leases.isEmpty else { return }
         currentProfile = nil
-        #if os(iOS)
+        #if os(iOS) || os(watchOS)
         try? AVAudioSession.sharedInstance().setActive(
             false,
             options: .notifyOthersOnDeactivation

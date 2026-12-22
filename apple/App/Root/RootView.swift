@@ -61,6 +61,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 model.consumePendingVoiceLaunch()
+                model.syncWatchInForeground()
                 Task { await model.refreshConversationsIfNeeded() }
             }
         }
