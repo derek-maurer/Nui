@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.morphdev.nui.core.backends.openwebui.Folder
 import com.morphdev.nui.core.backends.openwebui.OpenWebUITool
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.nuiPointer
 
 /**
  * Composer tool picker: lists workspace tools and hosted MCP servers from the
@@ -155,7 +156,7 @@ private fun ToolRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = tool.authenticated, role = Role.Button, onClick = onToggle)
+            .nuiPointer().clickable(enabled = tool.authenticated, role = Role.Button, onClick = onToggle)
             .testTag("tool.row.${tool.id}")
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .heightIn(min = 56.dp),
@@ -295,7 +296,7 @@ private fun FolderChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .nuiPointer().clickable(role = Role.Button, onClick = onClick)
             .testTag(tag)
             .padding(horizontal = 12.dp)
             .heightIn(min = 52.dp),

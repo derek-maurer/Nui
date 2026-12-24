@@ -44,6 +44,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import com.morphdev.nui.core.media.ChatMediaPreview
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.nuiPointer
 
 /**
  * Native rich-media cards under an assistant reply: direct images open in the
@@ -92,7 +93,7 @@ private fun ImageMediaCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onOpen)
+            .nuiPointer().clickable(role = Role.Button, onClickLabel = label, onClick = onOpen)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
             }
@@ -125,7 +126,7 @@ private fun YouTubeMediaCard(
             .fillMaxWidth()
             .clip(shape)
             .aspectRatio(16f / 9f)
-            .clickable(role = Role.Button, onClickLabel = "Play $title", onClick = onOpen)
+            .nuiPointer().clickable(role = Role.Button, onClickLabel = "Play $title", onClick = onOpen)
             .semantics(mergeDescendants = true) {
                 contentDescription = "Play $title"
             }

@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -37,11 +40,13 @@ import androidx.compose.ui.unit.sp
 import com.morphdev.nui.core.backends.openwebui.ConversationSummary
 import com.morphdev.nui.core.backends.openwebui.Folder
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.NuiCenteredContent
 import androidx.compose.ui.res.stringResource
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import com.morphdev.nui.ui.nuiPointer
 
 @Composable
 fun FoldersScreen(
@@ -60,57 +65,61 @@ fun FoldersScreen(
     var renameName by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<Folder?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.nui_folders), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = {
-                    createName = ""
-                    createOpen = true
-                },
-                modifier = Modifier.testTag("folders.new"),
-            ) { Text(stringResource(R.string.nui_new)) }
-            TextButton(onClick = onClose) { Text(stringResource(R.string.nui_done)) }
-        }
-        ErrorBanner(error)
-        if (isLoading) {
-            Text(stringResource(R.string.nui_loading), modifier = Modifier.padding(12.dp))
-        }
-        if (folders.isEmpty()) {
-            Text(stringResource(R.string.nui_no_folders_yet),
-                modifier = Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(folders, key = { it.id }) { folder ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpen(folder) }
-                            .testTag("folders.row.${folder.id}")
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Text(folder.name, style = MaterialTheme.typography.bodyLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
-                                onClick = {
-                                    renameTarget = folder
-                                    renameName = folder.name
-                                },
-                            ) { Text(stringResource(R.string.nui_rename)) }
-                            TextButton(onClick = { deleteTarget = folder }) {
-                                Text(stringResource(R.string.nui_delete))
+    NuiCenteredContent(
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.nui_folders), style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    onClick = {
+                        createName = ""
+                        createOpen = true
+                    },
+                    modifier = Modifier.testTag("folders.new"),
+                ) { Text(stringResource(R.string.nui_new)) }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.nui_done)) }
+            }
+            ErrorBanner(error)
+            if (isLoading) {
+                Text(stringResource(R.string.nui_loading), modifier = Modifier.padding(12.dp))
+            }
+            if (folders.isEmpty()) {
+                Text(stringResource(R.string.nui_no_folders_yet),
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(folders, key = { it.id }) { folder ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .nuiPointer().clickable { onOpen(folder) }
+                                .testTag("folders.row.${folder.id}")
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Text(folder.name, style = MaterialTheme.typography.bodyLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        renameTarget = folder
+                                        renameName = folder.name
+                                    },
+                                ) { Text(stringResource(R.string.nui_rename)) }
+                                TextButton(onClick = { deleteTarget = folder }) {
+                                    Text(stringResource(R.string.nui_delete))
+                                }
                             }
                         }
+                        HorizontalDivider()
                     }
-                    HorizontalDivider()
                 }
             }
         }
@@ -238,124 +247,128 @@ fun FolderDetailScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onBack, modifier = Modifier.testTag("folder.back")) {
-                Text(stringResource(R.string.nui_folders))
+    NuiCenteredContent(
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onBack, modifier = Modifier.testTag("folder.back")) {
+                    Text(stringResource(R.string.nui_folders))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(folder.name, style = MaterialTheme.typography.titleMedium)
+                if (model != null) {
+                    TextButton(onClick = { editOpen = true }) { Text("Edit") }
+                }
             }
-            Spacer(Modifier.weight(1f))
-            Text(folder.name, style = MaterialTheme.typography.titleMedium)
-            if (model != null) {
-                TextButton(onClick = { editOpen = true }) { Text("Edit") }
-            }
-        }
-        ErrorBanner(error)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-        ) {
-            val systemPrompt = folder.data?.systemPrompt
-            if (!systemPrompt.isNullOrBlank()) {
-                item(key = "prompt") {
-                    Column(
-                        modifier = Modifier.padding(
-                            horizontal = 0.dp,
-                            vertical = 14.dp,
-                        ),
-                    ) {
-                        Text("System Prompt", fontWeight = FontWeight.SemiBold)
-                        Text(systemPrompt, color = colors.textMuted)
+            ErrorBanner(error)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+            ) {
+                val systemPrompt = folder.data?.systemPrompt
+                if (!systemPrompt.isNullOrBlank()) {
+                    item(key = "prompt") {
+                        Column(
+                            modifier = Modifier.padding(
+                                horizontal = 0.dp,
+                                vertical = 14.dp,
+                            ),
+                        ) {
+                            Text("System Prompt", fontWeight = FontWeight.SemiBold)
+                            Text(systemPrompt, color = colors.textMuted)
+                        }
+                        HorizontalDivider()
                     }
-                    HorizontalDivider()
                 }
-            }
-            val attached = folder.data?.files ?: JsonArray(emptyList())
-            if (attached.isNotEmpty()) {
-                item(key = "files-header") {
-                    Text(
-                        "Files",
-                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 14.dp),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                items(attached.size, key = { "file-$it" }) { index ->
-                    val file = attached[index] as? JsonObject
-                    Text(
-                        "📎 " + (file?.get("name")?.jsonPrimitive?.contentOrNull ?: "File"),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        color = colors.text,
-                    )
-                    HorizontalDivider()
-                }
-            }
-            val folderAutomations = model?.automations?.filter { it.folderId == folder.id }.orEmpty()
-            if (folderAutomations.isNotEmpty()) {
-                item(key = "automations-header") {
-                    Text(
-                        "Folder Automations",
-                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 14.dp),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                items(folderAutomations, key = { "automation-${it.id}" }) { automation ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(automation.name, color = colors.text)
-                            Text(
-                                automation.data.rrule,
-                                fontSize = 11.sp,
-                                color = colors.textMuted,
-                            )
-                        }
-                        TextButton(onClick = { model?.runAutomationById(automation.id) }) {
-                            Text("Run")
-                        }
-                        TextButton(onClick = { model?.toggleAutomationById(automation.id) }) {
-                            Text(if (automation.isActive) "Pause" else "Resume")
-                        }
+                val attached = folder.data?.files ?: JsonArray(emptyList())
+                if (attached.isNotEmpty()) {
+                    item(key = "files-header") {
+                        Text(
+                            "Files",
+                            modifier = Modifier.padding(horizontal = 0.dp, vertical = 14.dp),
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
-                    HorizontalDivider()
+                    items(attached.size, key = { "file-$it" }) { index ->
+                        val file = attached[index] as? JsonObject
+                        Text(
+                            "📎 " + (file?.get("name")?.jsonPrimitive?.contentOrNull ?: "File"),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            color = colors.text,
+                        )
+                        HorizontalDivider()
+                    }
                 }
-            }
+                val folderAutomations = model?.automations?.filter { it.folderId == folder.id }.orEmpty()
+                if (folderAutomations.isNotEmpty()) {
+                    item(key = "automations-header") {
+                        Text(
+                            "Folder Automations",
+                            modifier = Modifier.padding(horizontal = 0.dp, vertical = 14.dp),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    items(folderAutomations, key = { "automation-${it.id}" }) { automation ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(automation.name, color = colors.text)
+                                Text(
+                                    automation.data.rrule,
+                                    fontSize = 11.sp,
+                                    color = colors.textMuted,
+                                )
+                            }
+                            TextButton(onClick = { model?.runAutomationById(automation.id) }) {
+                                Text("Run")
+                            }
+                            TextButton(onClick = { model?.toggleAutomationById(automation.id) }) {
+                                Text(if (automation.isActive) "Pause" else "Resume")
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
 
-            item(key = "conversations-header") {
-                Text(
-                    "Conversations",
-                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 14.dp),
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            if (conversations.isEmpty()) {
-                item(key = "empty") {
+                item(key = "conversations-header") {
                     Text(
-                        stringResource(R.string.nui_no_conversations_in_this_folder),
-                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium,
+                        "Conversations",
+                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 14.dp),
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
-            } else {
-                items(conversations, key = { it.id }) { conversation ->
-                    Text(
-                        conversation.title,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenConversation(conversation.id) }
-                            .testTag("folder.conversation.${conversation.id}")
-                            .padding(horizontal = 8.dp, vertical = 12.dp),
-                    )
-                    HorizontalDivider()
+                if (conversations.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            stringResource(R.string.nui_no_conversations_in_this_folder),
+                            modifier = Modifier.padding(horizontal = 0.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                } else {
+                    items(conversations, key = { it.id }) { conversation ->
+                        Text(
+                            conversation.title,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .nuiPointer().clickable { onOpenConversation(conversation.id) }
+                                .testTag("folder.conversation.${conversation.id}")
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                        )
+                        HorizontalDivider()
+                    }
                 }
             }
         }

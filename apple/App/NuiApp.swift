@@ -34,13 +34,13 @@ struct NuiApp: App {
             RootView()
                 .environment(model)
         }
+        .commands {
+            NuiCommands(model: model)
+        }
         #if os(macOS)
         .defaultSize(width: 1_180, height: 780)
         .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
-        .commands {
-            NuiCommands(model: model)
-        }
         #endif
     }
 }

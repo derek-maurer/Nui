@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.NuiCenteredContent
+import com.morphdev.nui.ui.nuiPointer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,51 +54,51 @@ fun AccountsScreen(model: NuiViewModel) {
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            items(model.savedAccounts, key = { it.id }) { account ->
-                val profile = model.savedConnections.firstOrNull {
-                    it.id == account.connectionId
+        NuiCenteredContent(modifier = Modifier.padding(padding)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(model.savedAccounts, key = { it.id }) { account ->
+                    val profile = model.savedConnections.firstOrNull {
+                        it.id == account.connectionId
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .nuiPointer().clickable { model.activateAccount(account.id) }
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                account.label,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.text,
+                            )
+                            Text(
+                                profile?.baseUrl ?: "Saved account",
+                                fontSize = 12.sp,
+                                color = colors.textMuted,
+                            )
+                        }
+                        if (model.account?.id == account.id) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = "Active",
+                                tint = colors.accent,
+                            )
+                        }
+                    }
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { model.activateAccount(account.id) }
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                if (model.savedAccounts.isEmpty()) {
+                    item {
                         Text(
-                            account.label,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.text,
-                        )
-                        Text(
-                            profile?.baseUrl ?: "Saved account",
-                            fontSize = 12.sp,
+                            "No saved accounts.",
+                            modifier = Modifier.padding(18.dp),
                             color = colors.textMuted,
                         )
                     }
-                    if (model.account?.id == account.id) {
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = "Active",
-                            tint = colors.accent,
-                        )
-                    }
-                }
-            }
-            if (model.savedAccounts.isEmpty()) {
-                item {
-                    Text(
-                        "No saved accounts.",
-                        modifier = Modifier.padding(18.dp),
-                        color = colors.textMuted,
-                    )
                 }
             }
         }

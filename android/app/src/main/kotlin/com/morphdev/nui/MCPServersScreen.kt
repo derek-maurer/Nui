@@ -4,9 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.morphdev.nui.core.backends.mcp.MCPConsentRequest
 import com.morphdev.nui.core.connections.MCPServerConfig
+import com.morphdev.nui.ui.NuiCenteredContent
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -49,68 +53,72 @@ fun MCPServersScreen(
     var url by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.nui_mcp_servers), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = {
-                    editing = null
-                    name = ""
-                    url = ""
-                    token = ""
-                    adding = true
-                },
-                modifier = Modifier.testTag("mcp.new"),
-            ) { Text(stringResource(R.string.nui_new)) }
-            TextButton(onClick = onClose) { Text(stringResource(R.string.nui_done)) }
-        }
-        ErrorBanner(error)
-        if (servers.isEmpty()) {
-            Text(stringResource(R.string.nui_no_mcp_servers_configured),
-                modifier = Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(servers, key = { it.id }) { server ->
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                server.name,
-                                modifier = Modifier.weight(1f),
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (server.useOAuth) {
-                                Text(stringResource(R.string.nui_oauth), style = MaterialTheme.typography.labelSmall)
+    NuiCenteredContent(
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.nui_mcp_servers), style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    onClick = {
+                        editing = null
+                        name = ""
+                        url = ""
+                        token = ""
+                        adding = true
+                    },
+                    modifier = Modifier.testTag("mcp.new"),
+                ) { Text(stringResource(R.string.nui_new)) }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.nui_done)) }
+            }
+            ErrorBanner(error)
+            if (servers.isEmpty()) {
+                Text(stringResource(R.string.nui_no_mcp_servers_configured),
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(servers, key = { it.id }) { server ->
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    server.name,
+                                    modifier = Modifier.weight(1f),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                if (server.useOAuth) {
+                                    Text(stringResource(R.string.nui_oauth), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            Text(server.url, style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        editing = server
+                                        name = server.name
+                                        url = server.url
+                                        token = ""
+                                        adding = true
+                                    },
+                                ) { Text(stringResource(R.string.nui_edit)) }
+                                TextButton(
+                                    onClick = { onOAuth(server.id) },
+                                    modifier = Modifier.testTag("mcp.oauth.${server.id}"),
+                                ) { Text(stringResource(R.string.nui_oauth)) }
+                                TextButton(onClick = { onDelete(server.id) }) {
+                                    Text(stringResource(R.string.nui_delete))
+                                }
                             }
                         }
-                        Text(server.url, style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
-                                onClick = {
-                                    editing = server
-                                    name = server.name
-                                    url = server.url
-                                    token = ""
-                                    adding = true
-                                },
-                            ) { Text(stringResource(R.string.nui_edit)) }
-                            TextButton(
-                                onClick = { onOAuth(server.id) },
-                                modifier = Modifier.testTag("mcp.oauth.${server.id}"),
-                            ) { Text(stringResource(R.string.nui_oauth)) }
-                            TextButton(onClick = { onDelete(server.id) }) {
-                                Text(stringResource(R.string.nui_delete))
-                            }
-                        }
+                        HorizontalDivider()
                     }
-                    HorizontalDivider()
                 }
             }
         }

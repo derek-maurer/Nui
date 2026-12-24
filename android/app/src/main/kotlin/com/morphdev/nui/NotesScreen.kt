@@ -70,6 +70,7 @@ import com.morphdev.nui.core.backends.openwebui.Note
 import com.morphdev.nui.ui.LocalNuiColors
 import com.morphdev.nui.ui.NuiEmptyState
 import com.morphdev.nui.ui.NuiMarkdown
+import com.morphdev.nui.ui.nuiPointer
 
 @Composable
 fun NotesListScreen(
@@ -338,7 +339,7 @@ private fun NoteListRow(
             .fillMaxWidth()
             .background(if (selected) colors.surfaceMuted else Color.Transparent)
             .semantics { this.selected = selected }
-            .clickable { onOpen(note.id) }
+            .nuiPointer().clickable { onOpen(note.id) }
             .testTag("notes.row.${note.id}")
             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
     ) {

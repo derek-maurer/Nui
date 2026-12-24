@@ -63,8 +63,10 @@ import com.morphdev.nui.core.connections.BackendKind
 import com.morphdev.nui.core.backends.openwebui.OpenWebUITool
 import com.morphdev.nui.core.voice.StandardVoiceAdapter
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.NuiCenteredContent
 import com.morphdev.nui.ui.NuiHairline
 import androidx.compose.ui.res.stringResource
+import com.morphdev.nui.ui.nuiPointer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,75 +123,101 @@ fun SettingsScreen(model: NuiViewModel) {
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            model.profile?.let { profile ->
-                SettingsCard(stringResource(R.string.nui_account)) {
-                    InfoRow(stringResource(R.string.nui_name), profile.name)
-                    SettingsDivider()
-                    InfoRow(stringResource(R.string.nui_provider), profile.kind.displayName)
-                    SettingsDivider()
-                    InfoRow(stringResource(R.string.nui_server), profile.baseUrl)
-                    model.account?.user?.let { user ->
+        NuiCenteredContent(modifier = Modifier.padding(padding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                model.profile?.let { profile ->
+                    SettingsCard(stringResource(R.string.nui_account)) {
+                        InfoRow(stringResource(R.string.nui_name), profile.name)
                         SettingsDivider()
-                        InfoRow(stringResource(R.string.nui_account), user.name.ifEmpty { user.email })
-                    }
-                    SettingsDivider()
-                    SettingsRow(label = "Switch Account", value = null) {
-                        model.closeSettings()
-                        model.openAccounts()
+                        InfoRow(stringResource(R.string.nui_provider), profile.kind.displayName)
+                        SettingsDivider()
+                        InfoRow(stringResource(R.string.nui_server), profile.baseUrl)
+                        model.account?.user?.let { user ->
+                            SettingsDivider()
+                            InfoRow(stringResource(R.string.nui_account), user.name.ifEmpty { user.email })
+                        }
+                        SettingsDivider()
+                        SettingsRow(label = "Switch Account", value = null) {
+                            model.closeSettings()
+                            model.openAccounts()
+                        }
                     }
                 }
-            }
 
-            SettingsCard(stringResource(R.string.nui_chat)) {
-                SettingsRow(
-                    label = stringResource(R.string.nui_default_model),
-                    value = model.defaultModel?.name ?: "Server default",
-                ) {
-                    modelPickerOpen = true
-                }
-                if (model.supportsWorkspace) {
-                    SettingsDivider()
+                SettingsCard(stringResource(R.string.nui_chat)) {
                     SettingsRow(
-                        label = "Default tools",
-                        value = if (model.defaultToolIds.isEmpty()) {
-                            "None"
-                        } else {
-                            "${model.defaultToolIds.size} on"
-                        },
+                        label = stringResource(R.string.nui_default_model),
+                        value = model.defaultModel?.name ?: "Server default",
                     ) {
-                        if (model.composerTools.isEmpty()) model.loadComposerTools()
-                        defaultToolsOpen = true
+                        modelPickerOpen = true
                     }
-                    SettingsDivider()
-                    SwitchRow(
-                        label = stringResource(R.string.nui_web_search_by_default),
-                        checked = model.webSearchByDefault,
-                        onCheckedChange = model::updateWebSearchDefault,
-                    )
-                    Text(
-                        stringResource(R.string.nui_web_search_default_description),
-                        fontSize = 12.sp,
-                        color = colors.textMuted,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    )
-                    SettingsDivider()
-                    SwitchRow(
-                        label = "Thinking",
-                        checked = model.thinkingEnabled,
-                        onCheckedChange = model::updateThinkingEnabled,
-                    )
-                    if (model.thinkingEnabled) {
+                    if (model.supportsWorkspace) {
+                        SettingsDivider()
+                        SettingsRow(
+                            label = "Default tools",
+                            value = if (model.defaultToolIds.isEmpty()) {
+                                "None"
+                            } else {
+                                "${model.defaultToolIds.size} on"
+                            },
+                        ) {
+                            if (model.composerTools.isEmpty()) model.loadComposerTools()
+                            defaultToolsOpen = true
+                        }
+                        SettingsDivider()
+                        SwitchRow(
+                            label = stringResource(R.string.nui_web_search_by_default),
+                            checked = model.webSearchByDefault,
+                            onCheckedChange = model::updateWebSearchDefault,
+                        )
+                        Text(
+                            stringResource(R.string.nui_web_search_default_description),
+                            fontSize = 12.sp,
+                            color = colors.textMuted,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                        SettingsDivider()
+                        SwitchRow(
+                            label = "Thinking",
+                            checked = model.thinkingEnabled,
+                            onCheckedChange = model::updateThinkingEnabled,
+                        )
+                        if (model.thinkingEnabled) {
+                            SettingsDivider()
+                            Text(
+                                "Effort",
+                                fontSize = 13.sp,
+                                color = colors.textMuted,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf("low" to "Low", "medium" to "Medium", "high" to "High")
+                                    .forEach { (value, label) ->
+                                        TextButton(onClick = { model.updateThinkingEffort(value) }) {
+                                            Text(
+                                                label,
+                                                fontWeight = if (model.thinkingEffort == value) {
+                                                    FontWeight.Bold
+                                                } else {
+                                                    FontWeight.Normal
+                                                },
+                                            )
+                                        }
+                                    }
+                            }
+                        }
                         SettingsDivider()
                         Text(
-                            "Effort",
+                            "Tool approval",
                             fontSize = 13.sp,
                             color = colors.textMuted,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -198,261 +226,236 @@ fun SettingsScreen(model: NuiViewModel) {
                             modifier = Modifier.padding(horizontal = 14.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            listOf("low" to "Low", "medium" to "Medium", "high" to "High")
-                                .forEach { (value, label) ->
-                                    TextButton(onClick = { model.updateThinkingEffort(value) }) {
-                                        Text(
-                                            label,
-                                            fontWeight = if (model.thinkingEffort == value) {
-                                                FontWeight.Bold
-                                            } else {
-                                                FontWeight.Normal
-                                            },
-                                        )
-                                    }
+                            listOf("full" to "Automatic", "ask" to "Ask first").forEach { (value, label) ->
+                                TextButton(onClick = { model.updateToolApprovalMode(value) }) {
+                                    Text(
+                                        label,
+                                        fontWeight = if (model.toolApprovalMode == value) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
+                                    )
                                 }
-                        }
-                    }
-                    SettingsDivider()
-                    Text(
-                        "Tool approval",
-                        fontSize = 13.sp,
-                        color = colors.textMuted,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf("full" to "Automatic", "ask" to "Ask first").forEach { (value, label) ->
-                            TextButton(onClick = { model.updateToolApprovalMode(value) }) {
-                                Text(
-                                    label,
-                                    fontWeight = if (model.toolApprovalMode == value) {
-                                        FontWeight.Bold
-                                    } else {
-                                        FontWeight.Normal
-                                    },
-                                )
                             }
                         }
                     }
                 }
-            }
 
-            SettingsCard(stringResource(R.string.nui_voice)) {
-                VoiceAdapterPicker(
-                    selected = model.voicePreferences.adapter,
-                    onSelect = model::setVoiceAdapter,
-                )
-                SettingsDivider()
-                SliderRow(
-                    label = stringResource(R.string.nui_silence),
-                    valueText = "${model.voicePreferences.silenceHoldMilliseconds} ms",
-                    value = model.voicePreferences.silenceHoldMilliseconds.toFloat(),
-                    valueRange = 500f..2_000f,
-                    steps = 14,
-                    onValueChange = { model.setVoiceSilence(it.toInt()) },
-                )
-                SettingsDivider()
-                SliderRow(
-                    label = stringResource(R.string.nui_threshold),
-                    valueText = "${model.voicePreferences.thresholdDBFS.toInt()} dBFS",
-                    value = model.voicePreferences.thresholdDBFS.toFloat(),
-                    valueRange = -60f..-25f,
-                    steps = 6,
-                    onValueChange = { model.setVoiceThreshold(it.toDouble()) },
-                )
-                SettingsDivider()
-                SwitchRow(
-                    label = stringResource(R.string.nui_server_read_aloud),
-                    checked = model.voicePreferences.serverTTSEnabled,
-                    onCheckedChange = { model.toggleServerVoiceTTS() },
-                )
-                if (model.voicePreferences.serverTTSEnabled) {
+                SettingsCard(stringResource(R.string.nui_voice)) {
+                    VoiceAdapterPicker(
+                        selected = model.voicePreferences.adapter,
+                        onSelect = model::setVoiceAdapter,
+                    )
+                    SettingsDivider()
+                    SliderRow(
+                        label = stringResource(R.string.nui_silence),
+                        valueText = "${model.voicePreferences.silenceHoldMilliseconds} ms",
+                        value = model.voicePreferences.silenceHoldMilliseconds.toFloat(),
+                        valueRange = 500f..2_000f,
+                        steps = 14,
+                        onValueChange = { model.setVoiceSilence(it.toInt()) },
+                    )
+                    SettingsDivider()
+                    SliderRow(
+                        label = stringResource(R.string.nui_threshold),
+                        valueText = "${model.voicePreferences.thresholdDBFS.toInt()} dBFS",
+                        value = model.voicePreferences.thresholdDBFS.toFloat(),
+                        valueRange = -60f..-25f,
+                        steps = 6,
+                        onValueChange = { model.setVoiceThreshold(it.toDouble()) },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = stringResource(R.string.nui_server_read_aloud),
+                        checked = model.voicePreferences.serverTTSEnabled,
+                        onCheckedChange = { model.toggleServerVoiceTTS() },
+                    )
+                    if (model.voicePreferences.serverTTSEnabled) {
+                        if (model.supportsWorkspace) {
+                            SettingsDivider()
+                            SettingsRow(
+                                label = stringResource(R.string.nui_server_voice),
+                                value = model.serverVoices
+                                    .firstOrNull { it.id == model.voicePreferences.serverVoiceID }
+                                    ?.name
+                                    ?: "Default",
+                            ) {
+                                voicePickerOpen = true
+                            }
+                        }
+                        SettingsDivider()
+                        SliderRow(
+                            label = stringResource(R.string.nui_speed),
+                            valueText = "%.1f×".format(model.voicePreferences.speed),
+                            value = model.voicePreferences.speed.toFloat(),
+                            valueRange = 0.5f..2f,
+                            steps = 14,
+                            onValueChange = { model.setVoiceSpeed(it.toDouble()) },
+                        )
+                    } else {
+                        SettingsDivider()
+                        SettingsRow(
+                            label = "Device voice",
+                            value = model.deviceTtsVoice ?: "System default",
+                        ) {
+                            if (model.deviceVoices.isEmpty()) model.loadDeviceVoices()
+                            deviceVoicePickerOpen = true
+                        }
+                        SettingsDivider()
+                        SliderRow(
+                            label = "Device rate",
+                            valueText = "%.2f".format(model.deviceTtsRate),
+                            value = model.deviceTtsRate,
+                            valueRange = 0.5f..2f,
+                            steps = 14,
+                            onValueChange = model::updateDeviceTtsRate,
+                        )
+                        SettingsDivider()
+                        SliderRow(
+                            label = "Device pitch",
+                            valueText = "%.2f".format(model.deviceTtsPitch),
+                            value = model.deviceTtsPitch,
+                            valueRange = 0.5f..2f,
+                            steps = 14,
+                            onValueChange = model::updateDeviceTtsPitch,
+                        )
+                        SettingsDivider()
+                        SliderRow(
+                            label = "Device volume",
+                            valueText = "%.2f".format(model.deviceTtsVolume),
+                            value = model.deviceTtsVolume,
+                            valueRange = 0f..1f,
+                            steps = 9,
+                            onValueChange = model::updateDeviceTtsVolume,
+                        )
+                    }
+                }
+
+                SettingsCard(stringResource(R.string.nui_appearance_feedback)) {
+                    AppearancePicker(
+                        selected = model.appearance,
+                        onSelect = model::selectAppearance,
+                    )
+                    SettingsDivider()
+                    TextSizePicker(
+                        selected = model.chatTextScale,
+                        onSelect = model::updateChatTextScale,
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = "Chime on response",
+                        checked = model.chimeOnComplete,
+                        onCheckedChange = model::updateChimeOnComplete,
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = "Voice mode chimes",
+                        checked = model.voiceModeChime,
+                        onCheckedChange = model::updateVoiceModeChime,
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = "Haptic on response",
+                        checked = model.hapticOnComplete,
+                        onCheckedChange = model::updateHapticOnComplete,
+                    )
+                }
+
+                if (
+                    model.supportsBackendAdmin ||
+                    model.supportsMCP ||
+                    model.profile?.kind == BackendKind.HERMES_DESKTOP
+                ) {
+                    SettingsCard(stringResource(R.string.nui_server_integrations)) {
+                        if (model.supportsBackendAdmin) {
+                            SettingsRow(label = stringResource(R.string.nui_backend_administration)) {
+                                model.openBackendAdmin()
+                                model.closeSettings()
+                            }
+                        }
+                        if (model.supportsMCP) {
+                            if (model.supportsBackendAdmin) SettingsDivider()
+                            SettingsRow(label = stringResource(R.string.nui_mcp_servers_2)) {
+                                model.openMCPServers()
+                                model.closeSettings()
+                            }
+                        }
+                        if (model.profile?.kind == BackendKind.HERMES_DESKTOP) {
+                            if (model.supportsBackendAdmin || model.supportsMCP) SettingsDivider()
+                            SettingsRow(
+                                label = if (model.gatewayOAuthConnected) {
+                                    stringResource(R.string.nui_reconnect_with_oauth)
+                                } else {
+                                    stringResource(R.string.nui_sign_in_with_oauth)
+                                },
+                            ) {
+                                model.startGatewayOAuth()
+                            }
+                            SettingsDivider()
+                            SettingsRow(
+                                label = stringResource(R.string.nui_gateway_bots_2),
+                                value = null,
+                            ) {
+                                model.openGatewayBots()
+                            }
+                        }
+                    }
+                }
+
+                SettingsCard(stringResource(R.string.nui_data_privacy)) {
+                    model.legacyMigrationSummary?.let { summary ->
+                        Text(
+                            summary,
+                            fontSize = 12.sp,
+                            color = colors.textMuted,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                        SettingsDivider()
+                    }
+                    SettingsRow(label = stringResource(R.string.nui_import_legacy_data)) {
+                        legacyLauncher.launch("application/json,text/plain")
+                    }
                     if (model.supportsWorkspace) {
                         SettingsDivider()
-                        SettingsRow(
-                            label = stringResource(R.string.nui_server_voice),
-                            value = model.serverVoices
-                                .firstOrNull { it.id == model.voicePreferences.serverVoiceID }
-                                ?.name
-                                ?: "Default",
-                        ) {
-                            voicePickerOpen = true
-                        }
-                    }
-                    SettingsDivider()
-                    SliderRow(
-                        label = stringResource(R.string.nui_speed),
-                        valueText = "%.1f×".format(model.voicePreferences.speed),
-                        value = model.voicePreferences.speed.toFloat(),
-                        valueRange = 0.5f..2f,
-                        steps = 14,
-                        onValueChange = { model.setVoiceSpeed(it.toDouble()) },
-                    )
-                } else {
-                    SettingsDivider()
-                    SettingsRow(
-                        label = "Device voice",
-                        value = model.deviceTtsVoice ?: "System default",
-                    ) {
-                        if (model.deviceVoices.isEmpty()) model.loadDeviceVoices()
-                        deviceVoicePickerOpen = true
-                    }
-                    SettingsDivider()
-                    SliderRow(
-                        label = "Device rate",
-                        valueText = "%.2f".format(model.deviceTtsRate),
-                        value = model.deviceTtsRate,
-                        valueRange = 0.5f..2f,
-                        steps = 14,
-                        onValueChange = model::updateDeviceTtsRate,
-                    )
-                    SettingsDivider()
-                    SliderRow(
-                        label = "Device pitch",
-                        valueText = "%.2f".format(model.deviceTtsPitch),
-                        value = model.deviceTtsPitch,
-                        valueRange = 0.5f..2f,
-                        steps = 14,
-                        onValueChange = model::updateDeviceTtsPitch,
-                    )
-                    SettingsDivider()
-                    SliderRow(
-                        label = "Device volume",
-                        valueText = "%.2f".format(model.deviceTtsVolume),
-                        value = model.deviceTtsVolume,
-                        valueRange = 0f..1f,
-                        steps = 9,
-                        onValueChange = model::updateDeviceTtsVolume,
-                    )
-                }
-            }
-
-            SettingsCard(stringResource(R.string.nui_appearance_feedback)) {
-                AppearancePicker(
-                    selected = model.appearance,
-                    onSelect = model::selectAppearance,
-                )
-                SettingsDivider()
-                TextSizePicker(
-                    selected = model.chatTextScale,
-                    onSelect = model::updateChatTextScale,
-                )
-                SettingsDivider()
-                SwitchRow(
-                    label = "Chime on response",
-                    checked = model.chimeOnComplete,
-                    onCheckedChange = model::updateChimeOnComplete,
-                )
-                SettingsDivider()
-                SwitchRow(
-                    label = "Voice mode chimes",
-                    checked = model.voiceModeChime,
-                    onCheckedChange = model::updateVoiceModeChime,
-                )
-                SettingsDivider()
-                SwitchRow(
-                    label = "Haptic on response",
-                    checked = model.hapticOnComplete,
-                    onCheckedChange = model::updateHapticOnComplete,
-                )
-            }
-
-            if (
-                model.supportsBackendAdmin ||
-                model.supportsMCP ||
-                model.profile?.kind == BackendKind.HERMES_DESKTOP
-            ) {
-                SettingsCard(stringResource(R.string.nui_server_integrations)) {
-                    if (model.supportsBackendAdmin) {
-                        SettingsRow(label = stringResource(R.string.nui_backend_administration)) {
-                            model.openBackendAdmin()
+                        SettingsRow(label = "Archived Chats", value = null) {
                             model.closeSettings()
-                        }
-                    }
-                    if (model.supportsMCP) {
-                        if (model.supportsBackendAdmin) SettingsDivider()
-                        SettingsRow(label = stringResource(R.string.nui_mcp_servers_2)) {
-                            model.openMCPServers()
-                            model.closeSettings()
-                        }
-                    }
-                    if (model.profile?.kind == BackendKind.HERMES_DESKTOP) {
-                        if (model.supportsBackendAdmin || model.supportsMCP) SettingsDivider()
-                        SettingsRow(
-                            label = if (model.gatewayOAuthConnected) {
-                                stringResource(R.string.nui_reconnect_with_oauth)
-                            } else {
-                                stringResource(R.string.nui_sign_in_with_oauth)
-                            },
-                        ) {
-                            model.startGatewayOAuth()
+                            model.openArchived()
                         }
                         SettingsDivider()
                         SettingsRow(
-                            label = stringResource(R.string.nui_gateway_bots_2),
+                            label = "Clear Conversation History",
                             value = null,
+                            danger = true,
                         ) {
-                            model.openGatewayBots()
+                            confirmClearHistory = true
                         }
                     }
                 }
-            }
 
-            SettingsCard(stringResource(R.string.nui_data_privacy)) {
-                model.legacyMigrationSummary?.let { summary ->
-                    Text(
-                        summary,
-                        fontSize = 12.sp,
-                        color = colors.textMuted,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    )
-                    SettingsDivider()
-                }
-                SettingsRow(label = stringResource(R.string.nui_import_legacy_data)) {
-                    legacyLauncher.launch("application/json,text/plain")
-                }
-                if (model.supportsWorkspace) {
-                    SettingsDivider()
-                    SettingsRow(label = "Archived Chats", value = null) {
-                        model.closeSettings()
-                        model.openArchived()
+                SettingsCard(stringResource(R.string.nui_session)) {
+                    SettingsRow(label = stringResource(R.string.nui_sign_out), value = null) {
+                        confirmSignOut = true
                     }
                     SettingsDivider()
                     SettingsRow(
-                        label = "Clear Conversation History",
-                        value = null,
+                        label = stringResource(R.string.nui_change_server_2),
+                        value = stringResource(R.string.nui_removes_this_accounts_local_data),
                         danger = true,
                     ) {
-                        confirmClearHistory = true
+                        confirmRemove = true
                     }
                 }
-            }
 
-            SettingsCard(stringResource(R.string.nui_session)) {
-                SettingsRow(label = stringResource(R.string.nui_sign_out), value = null) {
-                    confirmSignOut = true
-                }
-                SettingsDivider()
-                SettingsRow(
-                    label = stringResource(R.string.nui_change_server_2),
-                    value = stringResource(R.string.nui_removes_this_accounts_local_data),
-                    danger = true,
-                ) {
-                    confirmRemove = true
-                }
+                Text(stringResource(R.string.nui_nui_native),
+                    fontSize = 11.sp,
+                    color = colors.textFaint,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    textAlign = TextAlign.Center,
+                )
             }
-
-            Text(stringResource(R.string.nui_nui_native),
-                fontSize = 11.sp,
-                color = colors.textFaint,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                textAlign = TextAlign.Center,
-            )
         }
     }
 
@@ -691,7 +694,7 @@ private fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .nuiPointer().clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -808,7 +811,7 @@ private fun AppearancePicker(selected: String, onSelect: (String) -> Unit) {
                     .background(
                         if (isSelected) colors.accent.copy(alpha = 0.18f) else Color.Transparent,
                     )
-                    .clickable { onSelect(value) }
+                    .nuiPointer().clickable { onSelect(value) }
                     .padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -848,7 +851,7 @@ private fun VoiceAdapterPicker(
                     .background(
                         if (isSelected) colors.accent.copy(alpha = 0.18f) else Color.Transparent,
                     )
-                    .clickable { onSelect(adapter) }
+                    .nuiPointer().clickable { onSelect(adapter) }
                     .padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {

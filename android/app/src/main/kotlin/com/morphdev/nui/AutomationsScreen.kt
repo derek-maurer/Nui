@@ -70,6 +70,7 @@ import com.morphdev.nui.ui.LocalNuiColors
 import com.morphdev.nui.ui.NuiEmptyState
 import java.text.DateFormat
 import java.util.Date
+import com.morphdev.nui.ui.nuiPointer
 
 @Composable
 fun AutomationsScreen(
@@ -355,7 +356,7 @@ private fun AutomationsListContent(
                                         },
                                     )
                                     .semantics { this.selected = automation.id == selectedId }
-                                    .clickable { onOpen(automation.id) }
+                                    .nuiPointer().clickable { onOpen(automation.id) }
                                     .testTag("automations.row.${automation.id}")
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                             ) {

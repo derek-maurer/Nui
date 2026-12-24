@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
@@ -39,10 +40,12 @@ import androidx.compose.ui.unit.sp
 import com.morphdev.nui.core.backends.openwebui.SocketAskUserOption
 import com.morphdev.nui.core.backends.openwebui.buildAskUserAnswers
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.NuiContentMaxWidth
 import com.morphdev.nui.ui.NuiHairline
 import com.morphdev.nui.voice.AndroidAudioCapture
 import com.morphdev.nui.voice.AndroidAudioPlayback
 import com.morphdev.nui.voice.RealtimeCallController
+import com.morphdev.nui.ui.nuiPointer
 
 /**
  * Hosts one Realtime call for the current chat and renders the RN-style dock
@@ -118,6 +121,7 @@ fun RealtimeDockHost(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .widthIn(max = NuiContentMaxWidth)
                     .fillMaxWidth()
                     .onSizeChanged { onDockHeight(it.height) },
             ) {
@@ -168,7 +172,7 @@ fun RealtimeDockHost(
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .nuiPointer().clickable {
                                         model.toggleRealtimeMinimize(true)
                                     }
                                     .semantics {
@@ -293,6 +297,7 @@ private fun RealtimeDemoDock(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .widthIn(max = NuiContentMaxWidth)
                     .fillMaxWidth()
                     .onSizeChanged { onDockHeight(it.height) },
             ) {
@@ -327,7 +332,7 @@ private fun RealtimeDemoDock(
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .nuiPointer().clickable {
                                         model.toggleVoiceDemoMinimize(true)
                                     }
                                     .testTag("realtime.approvalBanner"),
@@ -392,7 +397,7 @@ private fun RealtimeMinimizedPill(
         shape = CircleShape,
         border = androidx.compose.foundation.BorderStroke(NuiHairline, colors.border),
         modifier = modifier
-            .clickable(onClick = onRestore)
+            .nuiPointer().clickable(onClick = onRestore)
             .semantics {
                 contentDescription = "Return to the realtime call. $status"
             }

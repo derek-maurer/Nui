@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
@@ -184,6 +185,7 @@ import com.morphdev.nui.core.voice.StandardVoiceAdapter
 import com.morphdev.nui.core.voice.StandardVoiceStatus
 import com.morphdev.nui.ui.DotMatrixScope
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.NuiContentMaxWidth
 import com.morphdev.nui.ui.LocalNuiToast
 import com.morphdev.nui.ui.NuiFieldBloomSpec
 import com.morphdev.nui.ui.nuiGlass
@@ -201,6 +203,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import java.io.File
+import com.morphdev.nui.ui.nuiPointer
 
 internal val WIDE_SHELL_MIN_WIDTH = 840.dp
 
@@ -443,17 +446,29 @@ fun ChatScreen(model: NuiViewModel) {
         }
 
         if (wide) {
-            Row(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    ),
+            ) {
                 Surface(
                     color = colors.drawerBackground,
                     modifier = Modifier
                         .width(320.dp)
                         .fillMaxHeight(),
                 ) {
-                    ConversationPane(
-                        model = model,
-                        closeDrawer = {},
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding(),
+                    ) {
+                        ConversationPane(
+                            model = model,
+                            closeDrawer = {},
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier
@@ -694,6 +709,9 @@ private fun ChatBody(
             .fillMaxSize()
             .background(colors.background)
             .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+            )
+            .windowInsetsPadding(
                 WindowInsets.ime
                     .union(WindowInsets.navigationBars)
                     .only(WindowInsetsSides.Bottom),
@@ -716,7 +734,10 @@ private fun ChatBody(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
-                            .fillMaxSize()
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = NuiContentMaxWidth)
+                            .fillMaxWidth()
+                            .fillMaxHeight()
                             .clipToBounds()
                             .onSizeChanged { transcriptViewportHeight = it.height }
                             .iosVerticalBounce(bounce, listState),
@@ -846,6 +867,7 @@ private fun ChatBody(
             model = model,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .widthIn(max = NuiContentMaxWidth)
                 .fillMaxWidth()
                 .onSizeChanged { size ->
                     if (model.isHandsFreeVisible &&
@@ -890,6 +912,7 @@ private fun ChatBody(
             },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .widthIn(max = NuiContentMaxWidth)
                 .fillMaxWidth(),
         ) {
             ChatComposerBar(
@@ -1505,7 +1528,7 @@ private fun ChatComposerBar(
                                     .height(40.dp)
                                     .clip(RoundedCornerShape(NuiRadius.pill))
                                     .background(colors.surfaceMuted)
-                                    .clickable { modelPickerOpen = true }
+                                    .nuiPointer().clickable { modelPickerOpen = true }
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -2095,7 +2118,7 @@ internal fun VoiceDock(
 
                     val interruptModifier = if (error == null) {
                         Modifier
-                            .clickable(enabled = speaking) { onInterrupt() }
+                            .nuiPointer().clickable(enabled = speaking) { onInterrupt() }
                             .semantics {
                                 contentDescription = if (speaking) {
                                     "Interrupt the assistant"
@@ -2247,7 +2270,7 @@ private fun WaveformPill(
                     )
                 },
             )
-            .clickable(enabled = speaking) { onInterrupt() }
+            .nuiPointer().clickable(enabled = speaking) { onInterrupt() }
             .semantics {
                 contentDescription = if (speaking) {
                     "Interrupt the assistant"
@@ -2342,7 +2365,7 @@ private fun DockCircleButton(
             .clip(CircleShape)
             .background(background)
             .border(NuiHairline, border, CircleShape)
-            .clickable(onClick = onClick)
+            .nuiPointer().clickable(onClick = onClick)
             .semantics { contentDescription = label }
             .testTag(tag),
         contentAlignment = Alignment.Center,
@@ -2438,7 +2461,7 @@ private fun ComposerIconButton(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .nuiPointer().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
@@ -2639,7 +2662,7 @@ private fun ComposerAttachmentChip(
                     .padding(4.dp)
                     .size(20.dp)
                     .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                    .clickable(role = Role.Button, onClick = onRemove)
+                    .nuiPointer().clickable(role = Role.Button, onClick = onRemove)
                     .semantics {
                         contentDescription = "Remove ${attachment.name}"
                     },

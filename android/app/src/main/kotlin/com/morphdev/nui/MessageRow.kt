@@ -96,6 +96,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import androidx.compose.ui.res.stringResource
 import kotlin.math.sin
+import com.morphdev.nui.ui.nuiPointer
 
 @Composable
 internal fun MessageRow(
@@ -148,7 +149,7 @@ internal fun MessageRow(
                                 modifier = Modifier
                                     .then(
                                         if (onAttachment != null) {
-                                            Modifier.clickable(role = Role.Button) {
+                                            Modifier.nuiPointer().clickable(role = Role.Button) {
                                                 onAttachment(attachment)
                                             }
                                         } else {
@@ -301,7 +302,7 @@ private fun TranscriptAttachmentImage(
     Box(
         modifier = Modifier
             .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .nuiPointer().clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Open image ${attachment.name}" },
         contentAlignment = Alignment.Center,
     ) {
@@ -533,7 +534,7 @@ private fun ReasoningBlock(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .clickable { open = !open }
+                .nuiPointer().clickable { open = !open }
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -594,7 +595,7 @@ private fun MessageActionIcon(
                 if (active) colors.accent.copy(alpha = 0.35f) else colors.text.copy(alpha = 0.09f),
                 CircleShape,
             )
-            .clickable(
+            .nuiPointer().clickable(
                 interactionSource = interaction,
                 indication = null,
                 role = androidx.compose.ui.semantics.Role.Button,
@@ -627,7 +628,7 @@ internal fun MessageSources(sources: JsonElement?) {
             .padding(top = 10.dp, bottom = 6.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(colors.text.copy(alpha = 0.06f))
-            .clickable { open = true }
+            .nuiPointer().clickable { open = true }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -677,7 +678,7 @@ internal fun MessageSources(sources: JsonElement?) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable {
+                                .nuiPointer().clickable {
                                     open = false
                                     uriHandler.openUri(citation.url)
                                 }

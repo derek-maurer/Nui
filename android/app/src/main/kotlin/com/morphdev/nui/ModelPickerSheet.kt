@@ -53,6 +53,7 @@ import com.morphdev.nui.core.chat.ModelGrouping
 import com.morphdev.nui.core.chat.ModelSourceGroup
 import com.morphdev.nui.ui.LocalNuiColors
 import androidx.compose.ui.res.stringResource
+import com.morphdev.nui.ui.nuiPointer
 
 enum class ModelPickerMode {
     /** Selecting a model switches the current conversation. */
@@ -220,7 +221,7 @@ private fun ServerDefaultRow(selected: Boolean, onSelect: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onSelect)
+            .nuiPointer().clickable(onClick = onSelect)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -245,7 +246,7 @@ private fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onToggle)
+            .nuiPointer().clickable(onClick = onToggle)
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -295,7 +296,7 @@ private fun ModelRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onSelect)
+                .nuiPointer().clickable(onClick = onSelect)
                 .padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -750,19 +750,29 @@ final class NuiFirstRunUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
 
-        let citationText = app.descendants(matching: .any)["chat.citationText"]
+        let citationText = app.descendants(matching: .any)
+            .matching(identifier: "chat.citationText")
+            .firstMatch
         XCTAssertTrue(citationText.waitForExistence(timeout: 4), app.debugDescription)
-        citationText
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.77, dy: 0.75))
-            .tap()
-        let closeBrowser = app.buttons["Close"]
-        if closeBrowser.waitForExistence(timeout: 6) {
-            closeBrowser.tap()
-        } else {
-            let doneBrowser = app.buttons["Done"]
-            XCTAssertTrue(doneBrowser.waitForExistence(timeout: 2), app.debugDescription)
-            doneBrowser.tap()
+        // The citation chips wrap with the prose, so their position depends on
+        // the available width (phone vs iPad detail pane). Try the candidate
+        // line positions until the browser opens.
+        let closeBrowser = app.buttons.matching(
+            NSPredicate(format: "label IN %@", ["Close", "Done"])
+        ).firstMatch
+        let citationOffsets = [
+            CGVector(dx: 0.25, dy: 0.88),
+            CGVector(dx: 0.77, dy: 0.75),
+            CGVector(dx: 0.35, dy: 0.88),
+            CGVector(dx: 0.55, dy: 0.75),
+        ]
+        var openedCitation = false
+        for offset in citationOffsets where !openedCitation {
+            citationText.coordinate(withNormalizedOffset: offset).tap()
+            openedCitation = closeBrowser.waitForExistence(timeout: 2)
         }
+        XCTAssertTrue(openedCitation, app.debugDescription)
+        closeBrowser.tap()
 
         let copyMessage = app.buttons["chat.copyMessage"]
         XCTAssertTrue(copyMessage.waitForExistence(timeout: 3), app.debugDescription)
@@ -2087,6 +2097,82 @@ final class NuiFirstRunUITests: XCTestCase {
             10,
             "Another app's keyboard frame must not move the composer"
         )
+    }
+
+    /// iPad landscape keeps the permanent split sidebar and caps the composer
+    /// and transcript at the 760 pt reading width instead of stretching across
+    /// the detail pane.
+    func testIPadLandscapeLayoutCapsReadingWidth() throws {
+        try XCTSkipUnless(
+            UIDevice.current.userInterfaceIdiom == .pad,
+            "iPad-only landscape layout check"
+        )
+        addTeardownBlock {
+            XCUIDevice.shared.orientation = .portrait
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--ui-testing-reset", "--ui-testing-no-autofocus"]
+        app.launch()
+
+        app.buttons["onboarding.setUpConnection"].tap()
+        let urlField = app.textFields["connection.baseURL"]
+        XCTAssertTrue(urlField.waitForExistence(timeout: 6))
+        urlField.tap()
+        urlField.typeText("http://127.0.0.1:8765")
+        app.buttons["connection.save"].tap()
+
+        let emailField = app.textFields["signin.email"]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 6))
+        emailField.tap()
+        emailField.typeText("native@example.test")
+        let passwordField = app.secureTextFields["signin.password"]
+        passwordField.tap()
+        passwordField.typeText("native-pass\n")
+
+        let notNow = app.buttons["Not Now"]
+        if notNow.waitForExistence(timeout: 3) {
+            notNow.tap()
+        }
+
+        let newChat = app.buttons["sidebar.newChat"]
+        XCTAssertTrue(newChat.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(
+            app.buttons["chat.openDrawer"].exists,
+            "Landscape iPad should use the permanent split sidebar"
+        )
+
+        let composer = app.descendants(matching: .any)["chat.composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 8), app.debugDescription)
+        Thread.sleep(forTimeInterval: 0.6)
+        let window = app.windows.firstMatch.frame
+        let composerFrame = composer.frame
+        XCTAssertGreaterThan(window.width, 900, "Expected landscape iPad width")
+        XCTAssertLessThanOrEqual(
+            composerFrame.width,
+            760,
+            "The landscape iPad composer must be capped at 760 pt"
+        )
+        XCTAssertLessThan(
+            composerFrame.width,
+            window.width * 0.72,
+            "The landscape iPad composer must not span the window"
+        )
+
+        composer.tap()
+        composer.typeText("Show me the native streaming response")
+        app.buttons["chat.send"].tap()
+        let reply = markdownText(app, containing: "Native streaming")
+        XCTAssertTrue(reply.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertLessThanOrEqual(
+            reply.frame.width,
+            760,
+            "The landscape iPad transcript must be capped at 760 pt"
+        )
+        attach(app.screenshot(), name: "ipad-landscape-capped-width")
+
+        XCTAssertTrue(app.buttons["sidebar.settings"].exists)
     }
 
     func testBareURLsOpenInAppBrowser() {

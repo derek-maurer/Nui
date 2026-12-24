@@ -87,6 +87,7 @@ import com.morphdev.nui.core.backends.openwebui.Folder
 import com.morphdev.nui.ui.LocalNuiColors
 import com.morphdev.nui.ui.nuiGlass
 import kotlinx.coroutines.delay
+import com.morphdev.nui.ui.nuiPointer
 
 /**
  * Conversation drawer modelled on the iOS phone drawer: Nui wordmark and search
@@ -679,7 +680,7 @@ private fun SearchResultRow(
             .background(
                 if (active) colors.text.copy(alpha = 0.07f) else Color.Transparent,
             )
-            .clickable(role = Role.Button, onClick = onClick)
+            .nuiPointer().clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp)
             .testTag("conversation.search.row.${conversation.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -733,7 +734,7 @@ private fun DrawerTile(icon: ImageVector, label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .nuiPointer().clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 2.dp)
             .clip(RoundedCornerShape(10.dp))
             .padding(horizontal = 8.dp),
@@ -807,7 +808,7 @@ private fun FolderSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clickable(role = Role.Button, onClick = onToggle)
+                .nuiPointer().clickable(role = Role.Button, onClick = onToggle)
                 .padding(vertical = 2.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .padding(horizontal = 8.dp),
@@ -883,7 +884,7 @@ private fun FolderSection(
                     color = colors.textMuted,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClick = onSeeAll)
+                        .nuiPointer().clickable(role = Role.Button, onClick = onSeeAll)
                         .padding(start = 42.dp, top = 6.dp, bottom = 6.dp, end = 8.dp),
                 )
             }
@@ -1061,7 +1062,7 @@ private fun DrawerFooter(
                     accentTint = true,
                     shadowElevation = 6.dp,
                 )
-                .clickable(role = Role.Button, onClick = onNewChat)
+                .nuiPointer().clickable(role = Role.Button, onClick = onNewChat)
                 .padding(horizontal = 18.dp)
                 .height(46.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.morphdev.nui.core.backends.openwebui.ConversationSummary
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.NuiCenteredContent
+import com.morphdev.nui.ui.nuiPointer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,95 +83,95 @@ fun ArchivedConversationsScreen(model: NuiViewModel) {
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text("Search archived chats") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-            model.error?.let { ErrorBanner(it) }
-            if (model.isLoadingArchived && model.archivedConversations.isEmpty()) {
-                Row(
+        NuiCenteredContent(modifier = Modifier.padding(padding)) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Search archived chats") },
+                    singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(32.dp),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else if (filtered.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        if (query.isBlank()) "No Archived Chats" else "No Results",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        if (query.isBlank()) {
-                            "Chats you archive will appear here."
-                        } else {
-                            "Try a different search."
-                        },
-                        color = colors.textMuted,
-                        fontSize = 14.sp,
-                    )
-                }
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(filtered, key = { it.id }) { conversation ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    model.closeArchived()
-                                    model.openConversation(conversation.id)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+                model.error?.let { ErrorBanner(it) }
+                if (model.isLoadingArchived && model.archivedConversations.isEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else if (filtered.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            if (query.isBlank()) "No Archived Chats" else "No Results",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            if (query.isBlank()) {
+                                "Chats you archive will appear here."
+                            } else {
+                                "Try a different search."
+                            },
+                            color = colors.textMuted,
+                            fontSize = 14.sp,
+                        )
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(filtered, key = { it.id }) { conversation ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .nuiPointer().clickable {
+                                        model.closeArchived()
+                                        model.openConversation(conversation.id)
+                                    }
+                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        conversation.title,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = colors.text,
+                                    )
+                                    Text(
+                                        "Archived",
+                                        fontSize = 12.sp,
+                                        color = colors.textMuted,
+                                    )
                                 }
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    conversation.title,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = colors.text,
-                                )
-                                Text(
-                                    "Archived",
-                                    fontSize = 12.sp,
-                                    color = colors.textMuted,
-                                )
-                            }
-                            TextButton(onClick = { model.unarchiveConversation(conversation) }) {
-                                Text("Unarchive")
-                            }
-                            IconButton(onClick = { model.showConversationInfo(conversation) }) {
-                                Icon(
-                                    Icons.Rounded.Info,
-                                    contentDescription = "Conversation info",
-                                    tint = colors.textMuted,
-                                )
-                            }
-                            IconButton(onClick = { deleteTarget = conversation }) {
-                                Icon(
-                                    Icons.Rounded.Delete,
-                                    contentDescription = "Delete",
-                                    tint = colors.danger,
-                                )
+                                TextButton(onClick = { model.unarchiveConversation(conversation) }) {
+                                    Text("Unarchive")
+                                }
+                                IconButton(onClick = { model.showConversationInfo(conversation) }) {
+                                    Icon(
+                                        Icons.Rounded.Info,
+                                        contentDescription = "Conversation info",
+                                        tint = colors.textMuted,
+                                    )
+                                }
+                                IconButton(onClick = { deleteTarget = conversation }) {
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        contentDescription = "Delete",
+                                        tint = colors.danger,
+                                    )
+                                }
                             }
                         }
                     }
@@ -223,66 +225,67 @@ fun ConversationInfoScreen(model: NuiViewModel, conversation: ConversationSummar
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Spacer(Modifier.height(12.dp))
-            Text(conversation.title, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                if (conversation.archived) "Archived" else "Active",
-                color = colors.textMuted,
-                fontSize = 13.sp,
-            )
-            Spacer(Modifier.height(16.dp))
-            InfoRow("Created", timestamp(conversation.createdAt))
-            InfoRow("Updated", timestamp(conversation.updatedAt))
-            InfoRow("Folder", model.folders.firstOrNull { it.id == conversation.folderId }?.name ?: "None")
-            InfoRow("Messages", model.conversationInfoMessageCount?.toString() ?: "Loading…")
-            InfoRow("Conversation ID", conversation.id)
-            Spacer(Modifier.height(20.dp))
-            ActionRow("Rename") {
-                renameText = conversation.title
-                renameOpen = true
-            }
-            ActionRow("Pin / Unpin") { model.togglePinned(conversation) }
-            ActionRow("Clone") { model.cloneConversation(conversation) }
-            ActionRow("Move to Folder") { folderPickerOpen = true }
-            ActionRow(if (conversation.archived) "Unarchive" else "Archive") {
-                if (conversation.archived) {
-                    model.unarchiveConversation(conversation)
-                } else {
-                    model.archiveConversation(conversation)
+        NuiCenteredContent(modifier = Modifier.padding(padding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Spacer(Modifier.height(12.dp))
+                Text(conversation.title, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (conversation.archived) "Archived" else "Active",
+                    color = colors.textMuted,
+                    fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(16.dp))
+                InfoRow("Created", timestamp(conversation.createdAt))
+                InfoRow("Updated", timestamp(conversation.updatedAt))
+                InfoRow("Folder", model.folders.firstOrNull { it.id == conversation.folderId }?.name ?: "None")
+                InfoRow("Messages", model.conversationInfoMessageCount?.toString() ?: "Loading…")
+                InfoRow("Conversation ID", conversation.id)
+                Spacer(Modifier.height(20.dp))
+                ActionRow("Rename") {
+                    renameText = conversation.title
+                    renameOpen = true
                 }
-            }
-            ActionRow("Copy share link") {
-                model.shareConversation(conversation) { url ->
-                    clipboard.setText(AnnotatedString(url))
-                }
-            }
-            ActionRow("Export JSON") {
-                model.exportConversation(conversation) { file ->
-                    if (file != null) {
-                        val uri = FileProvider.getUriForFile(
-                            context,
-                            "${context.packageName}.fileprovider",
-                            file,
-                        )
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        context.startActivity(
-                            Intent.createChooser(intent, "Export conversation"),
-                        )
+                ActionRow("Pin / Unpin") { model.togglePinned(conversation) }
+                ActionRow("Clone") { model.cloneConversation(conversation) }
+                ActionRow("Move to Folder") { folderPickerOpen = true }
+                ActionRow(if (conversation.archived) "Unarchive" else "Archive") {
+                    if (conversation.archived) {
+                        model.unarchiveConversation(conversation)
+                    } else {
+                        model.archiveConversation(conversation)
                     }
                 }
+                ActionRow("Copy share link") {
+                    model.shareConversation(conversation) { url ->
+                        clipboard.setText(AnnotatedString(url))
+                    }
+                }
+                ActionRow("Export JSON") {
+                    model.exportConversation(conversation) { file ->
+                        if (file != null) {
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                file,
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(
+                                Intent.createChooser(intent, "Export conversation"),
+                            )
+                        }
+                    }
+                }
+                ActionRow("Delete", destructive = true) { deleteOpen = true }
             }
-            ActionRow("Delete", destructive = true) { deleteOpen = true }
         }
     }
 
@@ -381,7 +384,7 @@ private fun ActionRow(label: String, destructive: Boolean = false, onClick: () -
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clickable(onClick = onClick),
+            .nuiPointer().clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.morphdev.nui.ui.LocalNuiColors
 import com.morphdev.nui.ui.nuiGlass
 import com.morphdev.nui.voice.VoiceController
+import com.morphdev.nui.ui.nuiPointer
 
 /**
  * Floating glass capsule shown while a reply is being read aloud, mirroring
@@ -239,7 +240,7 @@ private fun Controls(voice: VoiceController) {
                         .clip(CircleShape)
                         .background(colors.accent.copy(alpha = 0.16f))
                         .border(0.75.dp, colors.accent.copy(alpha = 0.32f), CircleShape)
-                        .clickable(role = Role.Button) {
+                        .nuiPointer().clickable(role = Role.Button) {
                             if (paused) voice.resumeReadAloud() else voice.pauseReadAloud()
                         }
                         .semantics {
@@ -285,7 +286,7 @@ private fun SmallBannerIcon(
             .clip(CircleShape)
             .background(colors.text.copy(alpha = 0.055f))
             .border(0.75.dp, colors.border, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .nuiPointer().clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -305,7 +306,7 @@ private fun StopBannerButton(onClick: () -> Unit) {
         modifier = Modifier
             .size(29.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .nuiPointer().clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Stop reading" }
             .testTag("readAloud.stop"),
         contentAlignment = Alignment.Center,

@@ -422,7 +422,7 @@ private fun CodeBlock(source: String, node: ASTNode) {
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .clickable(role = Role.Button) {
+                    .nuiPointer().clickable(role = Role.Button) {
                         clipboard.setText(AnnotatedString(code))
                         toast.show(copiedMessage)
                     }
@@ -555,7 +555,7 @@ private fun MarkdownTable(source: String, node: ASTNode) {
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .clickable(role = Role.Button) {
+                            .nuiPointer().clickable(role = Role.Button) {
                                 clipboard.setText(AnnotatedString(copyText))
                                 toast.show(copiedMessage)
                             }

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.morphdev.nui.core.connections.BackendKind
 import com.morphdev.nui.core.backends.direct.OllamaPullProgress
 import com.morphdev.nui.ui.LocalNuiColors
+import com.morphdev.nui.ui.NuiCenteredContent
 import com.morphdev.nui.ui.NuiHairline
 import androidx.compose.ui.res.stringResource
 
@@ -95,247 +96,248 @@ fun BackendSettingsScreen(model: NuiViewModel) {
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            if (model.backendError != null) {
-                ErrorBanner(model.backendError)
-            }
-            if (model.backendLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-
-            when (model.profile?.kind) {
-                BackendKind.OPEN_WEB_UI -> {
-                    AdminCard(stringResource(R.string.nui_tools_and_mcp)) {
-                        if (model.backendTools.isEmpty()) {
-                            AdminEmpty("No tools or MCP servers are available.")
-                        }
-                        model.backendTools.forEach { tool ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        tool.name,
-                                        fontSize = 14.sp,
-                                        color = colors.text,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        tool.id,
-                                        fontSize = 11.sp,
-                                        color = colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Text(
-                                    stringResource(if (tool.authenticated) R.string.nui_authenticated else R.string.nui_needs_auth),
-                                    fontSize = 11.sp,
-                                    color = if (tool.authenticated) {
-                                        colors.textMuted
-                                    } else {
-                                        colors.accentText
-                                    },
-                                )
-                            }
-                            HorizontalDivider(
-                                thickness = NuiHairline,
-                                color = colors.border,
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                            )
-                        }
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            OutlinedTextField(
-                                value = oauthServerID,
-                                onValueChange = { oauthServerID = it },
-                                label = { Text(stringResource(R.string.nui_mcp_server_id)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Button(
-                                onClick = {
-                                    model.removeHostedOAuth(oauthServerID)
-                                    oauthServerID = ""
-                                },
-                                enabled = oauthServerID.isNotBlank(),
-                            ) {
-                                Text(stringResource(R.string.nui_remove_hosted_oauth))
-                            }
-                        }
-                    }
+        NuiCenteredContent(modifier = Modifier.padding(padding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                if (model.backendError != null) {
+                    ErrorBanner(model.backendError)
+                }
+                if (model.backendLoading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
 
-                BackendKind.OLLAMA -> {
-                    AdminCard(stringResource(R.string.nui_running_models)) {
-                        if (model.backendOllamaModels.isEmpty()) {
-                            AdminEmpty("No models are loaded.")
-                        }
-                        model.backendOllamaModels.forEach { info ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                when (model.profile?.kind) {
+                    BackendKind.OPEN_WEB_UI -> {
+                        AdminCard(stringResource(R.string.nui_tools_and_mcp)) {
+                            if (model.backendTools.isEmpty()) {
+                                AdminEmpty("No tools or MCP servers are available.")
+                            }
+                            model.backendTools.forEach { tool ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            tool.name,
+                                            fontSize = 14.sp,
+                                            color = colors.text,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            tool.id,
+                                            fontSize = 11.sp,
+                                            color = colors.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                     Text(
-                                        info.id,
-                                        fontSize = 14.sp,
-                                        color = colors.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        buildString {
-                                            append(formatSize(info.size))
-                                            if (info.vramSize > 0) {
-                                                append(" · ${formatSize(info.vramSize)} VRAM")
-                                            }
-                                            info.expiresAt?.let { append(" · $it") }
-                                        },
+                                        stringResource(if (tool.authenticated) R.string.nui_authenticated else R.string.nui_needs_auth),
                                         fontSize = 11.sp,
-                                        color = colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                IconButton(onClick = { model.deleteOllamaModel(info.id) }) {
-                                    Icon(
-                                        Icons.Rounded.Delete,
-                                        contentDescription = stringResource(R.string.nui_delete_model, info.id),
-                                        tint = colors.textMuted,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                            HorizontalDivider(
-                                thickness = NuiHairline,
-                                color = colors.border,
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                            )
-                        }
-                    }
-
-                    AdminCard(stringResource(R.string.nui_pull_a_model)) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            OutlinedTextField(
-                                value = pullName,
-                                onValueChange = { pullName = it },
-                                label = { Text(stringResource(R.string.nui_model_name)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Button(
-                                onClick = {
-                                    model.pullOllamaModel(pullName)
-                                    pullName = ""
-                                },
-                                enabled = pullName.isNotBlank() && !model.isPullingModel,
-                            ) {
-                                Text(stringResource(R.string.nui_pull_model))
-                            }
-                            model.ollamaPull?.let { progress ->
-                                Spacer(Modifier.height(10.dp))
-                                PullProgress(progress)
-                            }
-                        }
-                    }
-                }
-
-                BackendKind.HERMES -> {
-                    AdminCard(stringResource(R.string.nui_jobs)) {
-                        if (model.backendHermesJobs.isEmpty()) {
-                            AdminEmpty(stringResource(R.string.nui_no_jobs))
-                        }
-                        model.backendHermesJobs.forEach { job ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        job.name,
-                                        fontSize = 14.sp,
-                                        color = colors.text,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        listOf(job.schedule, job.id)
-                                            .filter { it.isNotBlank() }
-                                            .joinToString(" · "),
-                                        fontSize = 11.sp,
-                                        color = colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Text(
-                                    stringResource(
-                                        if (job.disabled) {
-                                            R.string.nui_disabled
+                                        color = if (tool.authenticated) {
+                                            colors.textMuted
                                         } else {
-                                            R.string.nui_enabled
+                                            colors.accentText
                                         },
-                                    ),
-                                    fontSize = 11.sp,
-                                    color = if (job.disabled) {
-                                        colors.textMuted
-                                    } else {
-                                        colors.accentText
-                                    },
+                                    )
+                                }
+                                HorizontalDivider(
+                                    thickness = NuiHairline,
+                                    color = colors.border,
+                                    modifier = Modifier.padding(horizontal = 14.dp),
                                 )
                             }
-                            HorizontalDivider(
-                                thickness = NuiHairline,
-                                color = colors.border,
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                            )
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                OutlinedTextField(
+                                    value = oauthServerID,
+                                    onValueChange = { oauthServerID = it },
+                                    label = { Text(stringResource(R.string.nui_mcp_server_id)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Button(
+                                    onClick = {
+                                        model.removeHostedOAuth(oauthServerID)
+                                        oauthServerID = ""
+                                    },
+                                    enabled = oauthServerID.isNotBlank(),
+                                ) {
+                                    Text(stringResource(R.string.nui_remove_hosted_oauth))
+                                }
+                            }
                         }
                     }
-                    AdminCard(stringResource(R.string.nui_skills)) {
-                        if (model.backendHermesSkills.isEmpty()) {
-                            AdminEmpty(stringResource(R.string.nui_no_skills))
+
+                    BackendKind.OLLAMA -> {
+                        AdminCard(stringResource(R.string.nui_running_models)) {
+                            if (model.backendOllamaModels.isEmpty()) {
+                                AdminEmpty("No models are loaded.")
+                            }
+                            model.backendOllamaModels.forEach { info ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            info.id,
+                                            fontSize = 14.sp,
+                                            color = colors.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            buildString {
+                                                append(formatSize(info.size))
+                                                if (info.vramSize > 0) {
+                                                    append(" · ${formatSize(info.vramSize)} VRAM")
+                                                }
+                                                info.expiresAt?.let { append(" · $it") }
+                                            },
+                                            fontSize = 11.sp,
+                                            color = colors.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    IconButton(onClick = { model.deleteOllamaModel(info.id) }) {
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = stringResource(R.string.nui_delete_model, info.id),
+                                            tint = colors.textMuted,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(
+                                    thickness = NuiHairline,
+                                    color = colors.border,
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                )
+                            }
                         }
-                        model.backendHermesSkills.forEach { skill ->
-                            AdminNamedRow(skill.name)
+
+                        AdminCard(stringResource(R.string.nui_pull_a_model)) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                OutlinedTextField(
+                                    value = pullName,
+                                    onValueChange = { pullName = it },
+                                    label = { Text(stringResource(R.string.nui_model_name)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Button(
+                                    onClick = {
+                                        model.pullOllamaModel(pullName)
+                                        pullName = ""
+                                    },
+                                    enabled = pullName.isNotBlank() && !model.isPullingModel,
+                                ) {
+                                    Text(stringResource(R.string.nui_pull_model))
+                                }
+                                model.ollamaPull?.let { progress ->
+                                    Spacer(Modifier.height(10.dp))
+                                    PullProgress(progress)
+                                }
+                            }
                         }
                     }
-                    AdminCard(stringResource(R.string.nui_toolsets)) {
-                        if (model.backendHermesToolsets.isEmpty()) {
-                            AdminEmpty(stringResource(R.string.nui_no_toolsets))
+
+                    BackendKind.HERMES -> {
+                        AdminCard(stringResource(R.string.nui_jobs)) {
+                            if (model.backendHermesJobs.isEmpty()) {
+                                AdminEmpty(stringResource(R.string.nui_no_jobs))
+                            }
+                            model.backendHermesJobs.forEach { job ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            job.name,
+                                            fontSize = 14.sp,
+                                            color = colors.text,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            listOf(job.schedule, job.id)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" · "),
+                                            fontSize = 11.sp,
+                                            color = colors.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Text(
+                                        stringResource(
+                                            if (job.disabled) {
+                                                R.string.nui_disabled
+                                            } else {
+                                                R.string.nui_enabled
+                                            },
+                                        ),
+                                        fontSize = 11.sp,
+                                        color = if (job.disabled) {
+                                            colors.textMuted
+                                        } else {
+                                            colors.accentText
+                                        },
+                                    )
+                                }
+                                HorizontalDivider(
+                                    thickness = NuiHairline,
+                                    color = colors.border,
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                )
+                            }
                         }
-                        model.backendHermesToolsets.forEach { toolset ->
-                            AdminNamedRow(toolset.name)
+                        AdminCard(stringResource(R.string.nui_skills)) {
+                            if (model.backendHermesSkills.isEmpty()) {
+                                AdminEmpty(stringResource(R.string.nui_no_skills))
+                            }
+                            model.backendHermesSkills.forEach { skill ->
+                                AdminNamedRow(skill.name)
+                            }
                         }
+                        AdminCard(stringResource(R.string.nui_toolsets)) {
+                            if (model.backendHermesToolsets.isEmpty()) {
+                                AdminEmpty(stringResource(R.string.nui_no_toolsets))
+                            }
+                            model.backendHermesToolsets.forEach { toolset ->
+                                AdminNamedRow(toolset.name)
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Text(
+                            stringResource(R.string.nui_no_backend_administration),
+                            fontSize = 14.sp,
+                            color = colors.textMuted,
+                        )
                     }
                 }
 
-                else -> {
-                    Text(
-                        stringResource(R.string.nui_no_backend_administration),
-                        fontSize = 14.sp,
-                        color = colors.textMuted,
-                    )
-                }
+                Spacer(Modifier.height(8.dp))
             }
-
-            Spacer(Modifier.height(8.dp))
         }
     }
 }

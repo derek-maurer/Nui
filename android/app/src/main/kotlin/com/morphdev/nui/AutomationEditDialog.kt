@@ -65,6 +65,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import com.morphdev.nui.ui.nuiPointer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -631,7 +632,7 @@ private fun weekdayChips(
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
                     .background(if (isSelected) accent else muted.copy(alpha = 0.12f))
-                    .clickable { onToggle(code) }
+                    .nuiPointer().clickable { onToggle(code) }
                     .padding(vertical = 6.dp)
                     .testTag("automation.weekday.$code"),
                 color = if (isSelected) Color.White else muted,

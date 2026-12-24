@@ -1,8 +1,18 @@
 package com.morphdev.nui.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -98,3 +108,33 @@ object NuiRadius {
 
 /** RN-style hairline: thinner than a Material divider. */
 val NuiHairline = 0.5.dp
+
+/** Hand cursor over custom clickables on tablet/desktop pointer devices. */
+fun Modifier.nuiPointer(): Modifier = pointerHoverIcon(PointerIcon.Hand)
+
+/** Readable maximum width shared by phone-style screens on tablets. */
+val NuiContentMaxWidth: Dp = 760.dp
+
+/**
+ * Centers single-column page content at a readable width on tablets while
+ * filling the window on phones. [modifier] applies to the outer full-size box
+ * (for Scaffold padding or window insets).
+ */
+@Composable
+fun NuiCenteredContent(
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = NuiContentMaxWidth,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(max = maxWidth)
+                .fillMaxSize(),
+            content = content,
+        )
+    }
+}

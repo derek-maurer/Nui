@@ -120,6 +120,9 @@ struct WorkspaceView: View {
                 foldersPresented = false
                 Task { await model.openConversation(conversation) }
             })
+            #if os(iOS)
+            .modifier(PageSheetSizing())
+            #endif
         }
         #if os(iOS)
         .sheet(isPresented: $automationsPresented) {
@@ -214,15 +217,19 @@ struct WorkspaceView: View {
     /// The Duo's small outer display also always uses the phone shell while
     /// the hinge is closed. The folded state is authoritative (the cover can
     /// report landscape window sizes that look wide enough for a split view);
-    /// the short-side check keeps the same result if the hinge update hasn't
+    /// the screen-size check keeps the same result if the hinge update hasn't
     /// arrived yet. The unfolded inner display's short side is ~669 pt, so it
     /// stays on the split layout in landscape.
+    ///
+    /// Do not check the GeometryReader's height here: opening the software
+    /// keyboard shrinks it by the keyboard inset, which would flip the inner
+    /// Duo into the phone shell, tear down the focused composer as the
+    /// keyboard dismisses, and bounce back into split view in a loop.
     private func usesPhoneLayout(size: CGSize) -> Bool {
         isHingeClosed
             || screenIsCompactDisplay
             || horizontalSizeClass == .compact
             || size.width < 700
-            || min(size.width, size.height) < 600
     }
 
     /// The active scene's real display size. The cover display is the only
@@ -249,7 +256,7 @@ struct WorkspaceView: View {
             && !screenIsCompactDisplay
             && UIDevice.current.userInterfaceIdiom == .phone
             && horizontalSizeClass == .regular
-            && min(size.width, size.height) >= 600
+            && size.width >= 600
     }
 
     /// Phone layout: the chat is the root screen, and the conversation list is a
@@ -355,6 +362,16 @@ struct WorkspaceView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .nuiFocusSearch)) { _ in
                 searchPresented = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .nuiOpenSettings)) { _ in
+                settingsPresented = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .nuiToggleSidebar)) { _ in
+                if drawerOpen {
+                    closeDrawer()
+                } else {
+                    openDrawer()
+                }
             }
             .task(id: drawerOpen) {
                 guard drawerOpen else { return }
@@ -720,10 +737,8 @@ private struct ChatDetailView: View {
                 #if os(iOS)
                 .padding(.bottom, keyboardOverlap)
                 #endif
-                #if os(macOS)
-                .frame(maxWidth: Self.desktopContentMaxWidth)
+                .frame(maxWidth: contentMaxWidth)
                 .frame(maxWidth: .infinity)
-                #endif
         }
         #if os(iOS)
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -2600,12 +2615,21 @@ private struct MessageView: View {
 
     var body: some View {
         content
+            #if os(iOS)
+            .fullScreenCover(item: $viewingAttachment) { attachment in
+                AttachmentViewerView(
+                    attachment: attachment,
+                    remoteURL: model.attachmentURL(for: attachment)
+                )
+            }
+            #else
             .sheet(item: $viewingAttachment) { attachment in
                 AttachmentViewerView(
                     attachment: attachment,
                     remoteURL: model.attachmentURL(for: attachment)
                 )
             }
+            #endif
             .sheet(isPresented: $infoPresented) {
                 MessageInfoView(message: message)
             }
