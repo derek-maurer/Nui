@@ -92,26 +92,34 @@ public final class RealtimeClient: @unchecked Sendable {
 
     public func connect() async throws -> RealtimeReady {
         socket.resume()
-        try await sendAuth()
-        while true {
-            let message = try await socket.receive()
-            switch message {
-            case .string(let text):
-                if let ready = try parseReady(text) {
-                    startReceiveLoop()
-                    startKeepalive()
-                    return ready
+        do {
+            try await sendAuth()
+            while true {
+                let message = try await socket.receive()
+                switch message {
+                case .string(let text):
+                    if let ready = try parseReady(text) {
+                        startReceiveLoop()
+                        startKeepalive()
+                        return ready
+                    }
+                case .data(let data):
+                    if let text = String(data: data, encoding: .utf8),
+                       let ready = try parseReady(text) {
+                        startReceiveLoop()
+                        startKeepalive()
+                        return ready
+                    }
+                @unknown default:
+                    break
                 }
-            case .data(let data):
-                if let text = String(data: data, encoding: .utf8),
-                   let ready = try parseReady(text) {
-                    startReceiveLoop()
-                    startKeepalive()
-                    return ready
-                }
-            @unknown default:
-                break
             }
+        } catch let error as URLError where error.code == .cancelled {
+            close()
+            throw NuiError.cancelled
+        } catch {
+            close()
+            throw error
         }
     }
 
@@ -242,8 +250,7 @@ public final class RealtimeClient: @unchecked Sendable {
         if object["type"]?.stringValue == "bridge.ready" {
             let rate = Int(object["sample_rate"]?.intValue ?? 0)
             guard rate == 24_000 else {
-                yieldError("Realtime requires 24 kHz audio.")
-                return nil
+                throw NuiError.network("Realtime requires 24 kHz audio.")
             }
             let ready = RealtimeReady(
                 sampleRate: rate,
@@ -257,7 +264,7 @@ public final class RealtimeClient: @unchecked Sendable {
             let message = object["message"]?.stringValue
                 ?? object["error"]?.stringValue
                 ?? "Realtime failed."
-            yieldError(message)
+            throw NuiError.network(message)
         }
         return nil
     }

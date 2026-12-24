@@ -165,13 +165,21 @@ final class RealtimeCallController {
             attachEvents(client: client, generation: gen)
         } catch {
             guard generation == gen, !stopping else { return }
-            self.error = error.localizedDescription
+            self.error = Self.message(for: error)
             status = "Call failed"
             NuiVoiceLiveActivity.shared.end()
             client?.close()
             client = nil
             audio.stop()
         }
+    }
+
+    private static func message(for error: Error) -> String {
+        if let nui = error as? NuiError { return nui.userMessage }
+        if let urlError = error as? URLError, urlError.code == .cancelled {
+            return "The call was cancelled."
+        }
+        return error.localizedDescription
     }
 
     private func makeClient() throws -> RealtimeClient {
@@ -398,7 +406,7 @@ final class RealtimeCallController {
                     self.attachEvents(client: client, generation: newGen)
                     return
                 } catch {
-                    self.error = error.localizedDescription
+                    self.error = Self.message(for: error)
                 }
             }
             self.reconnectTask = nil

@@ -3,11 +3,13 @@ package com.morphdev.nui.core.realtime
 import com.morphdev.nui.core.NuiError
 import com.morphdev.nui.core.backends.openwebui.ChatMessage
 import com.morphdev.nui.core.connections.ConnectionValidator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -165,9 +167,18 @@ class RealtimeBridge(
                 state = State.READY
                 startKeepalive()
             }
-        } catch (error: Exception) {
+        } catch (error: TimeoutCancellationException) {
             close()
             throw NuiError.Timeout("Realtime did not become ready.")
+        } catch (error: CancellationException) {
+            close()
+            throw error
+        } catch (error: NuiError) {
+            close()
+            throw error
+        } catch (error: Exception) {
+            close()
+            throw NuiError.Network(error.message ?: "Realtime did not become ready.")
         }
     }
 
