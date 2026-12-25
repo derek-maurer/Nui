@@ -20,7 +20,10 @@ class VoiceController(
         private set
     var partialText by mutableStateOf("")
         private set
-    var levels by mutableStateOf<List<Float>>(emptyList())
+
+    /** Latest microphone level for the scope; read per frame without recomposing the composer. */
+    @Volatile
+    var latestLevel: Float = 0f
         private set
     var speakingMessageId by mutableStateOf<String?>(null)
         private set
@@ -110,7 +113,7 @@ class VoiceController(
         barActive = true
         isListening = true
         partialText = ""
-        levels = emptyList()
+        latestLevel = 0f
         status = ""
         finalDeferred = CompletableDeferred()
         dictation.startLevelAware(
@@ -126,7 +129,7 @@ class VoiceController(
                 finalDeferred?.complete(partialText)
             },
             onLevel = { level ->
-                levels = (levels + level.coerceIn(0f, 1f)).takeLast(48)
+                latestLevel = level.coerceIn(0f, 1f)
             },
         )
     }
@@ -143,6 +146,7 @@ class VoiceController(
             dictation.stop()
         }
         val final = withTimeoutOrNull(2_500) { pending.await() } ?: fallback
+        if (!pending.isCompleted) dictation.cancel()
         resetBar()
         return final
     }
@@ -156,7 +160,7 @@ class VoiceController(
         barActive = false
         isListening = false
         partialText = ""
-        levels = emptyList()
+        latestLevel = 0f
         finalDeferred = null
         status = ""
     }

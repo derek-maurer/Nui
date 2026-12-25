@@ -394,7 +394,7 @@ struct WorkspaceView: View {
         Button {
             model.startNewChat()
         } label: {
-            Image(systemName: "square.and.pencil")
+            Image(systemName: "plus")
         }
         .accessibilityLabel("New chat")
         .accessibilityIdentifier("chat.newChat")
@@ -506,7 +506,7 @@ struct WorkspaceView: View {
                             Button {
                                 model.startNewChat()
                             } label: {
-                                Label("New Chat", systemImage: "square.and.pencil")
+                                Label("New Chat", systemImage: "plus")
                             }
                         }
                         if model.capabilities.serverConversations {
@@ -1056,7 +1056,7 @@ private struct ChatDetailView: View {
                 }
                 if !(model.chat?.messages.isEmpty ?? true) {
                     headerButton(
-                        symbol: "square.and.pencil",
+                        symbol: "plus",
                         label: "New chat",
                         identifier: "chat.newChat"
                     ) {

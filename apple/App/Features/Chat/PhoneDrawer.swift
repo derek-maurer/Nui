@@ -451,7 +451,7 @@ struct ConversationDrawer: View {
                 onNewChat()
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "square.and.pencil")
+                    Image(systemName: "plus")
                         .font(.system(size: 15, weight: .semibold))
                     Text("Chat")
                         .font(.system(size: 15, weight: .semibold))

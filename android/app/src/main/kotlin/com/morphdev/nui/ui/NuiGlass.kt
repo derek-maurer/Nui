@@ -22,13 +22,23 @@ fun Modifier.nuiGlass(
     shape: Shape,
     accentTint: Boolean = false,
     shadowElevation: Dp = 10.dp,
+    opaque: Boolean = false,
 ): Modifier {
     val colors = LocalNuiColors.current
     val base = if (accentTint) colors.accent else colors.surface
+    val topAlpha: Float
+    val bottomAlpha: Float
+    if (opaque) {
+        topAlpha = if (accentTint) 0.98f else 0.97f
+        bottomAlpha = if (accentTint) 0.95f else 0.94f
+    } else {
+        topAlpha = if (accentTint) 0.94f else 0.88f
+        bottomAlpha = if (accentTint) 0.80f else 0.70f
+    }
     val fill = Brush.verticalGradient(
         listOf(
-            base.copy(alpha = if (accentTint) 0.94f else 0.88f),
-            base.copy(alpha = if (accentTint) 0.80f else 0.70f),
+            base.copy(alpha = topAlpha),
+            base.copy(alpha = bottomAlpha),
         ),
     )
     val edge = Brush.verticalGradient(

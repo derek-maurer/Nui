@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,7 +80,6 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -103,7 +103,6 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
@@ -113,6 +112,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -199,11 +199,13 @@ import com.morphdev.nui.ui.NuiRadius
 import com.morphdev.nui.voice.AndroidSpeechDictation
 import com.morphdev.nui.voice.VoiceController
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import java.io.File
 import com.morphdev.nui.ui.nuiPointer
+import com.morphdev.nui.ui.nuiSwitchColors
 
 internal val WIDE_SHELL_MIN_WIDTH = 840.dp
 
@@ -497,6 +499,19 @@ fun ChatScreen(model: NuiViewModel) {
             val drawerState = rememberDrawerState(DrawerValue.Closed)
             val drawerKeyboard = LocalSoftwareKeyboardController.current
             val drawerFocus = LocalFocusManager.current
+            val backScope = rememberCoroutineScope()
+            // On the root chat screen, back opens the conversation drawer
+            // instead of leaving the app; a second back closes it again.
+            BackHandler {
+                if (drawerState.isOpen ||
+                    drawerState.targetValue == DrawerValue.Open
+                ) {
+                    model.closeConversationList()
+                    backScope.launch { drawerState.close() }
+                } else {
+                    model.openConversationList()
+                }
+            }
             LaunchedEffect(drawerState.isOpen) {
                 if (drawerState.isOpen) {
                     drawerFocus.clearFocus()
@@ -700,6 +715,14 @@ private fun ChatBody(
         anchoredUserMessageId = null
         val count = model.messages.size + cardCount
         if (count > 0) {
+            // On first launch the transcript is laid out before the composer
+            // reports its height. Wait for that measurement so the initial
+            // bottom anchor includes the composer inset instead of leaving
+            // the last answer under the composer.
+            if (composerHeight == 0) {
+                snapshotFlow { composerHeight }.first { it > 0 }
+            }
+            withFrameNanos { }
             listState.animateScrollToItem(count - 1)
         }
     }
@@ -1022,7 +1045,9 @@ private fun ChatTopBar(
         }
         Text(
             title,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp),
             fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.text,
@@ -1036,7 +1061,7 @@ private fun ChatTopBar(
         } else {
             ToolbarCircleButton(
                 onClick = { model.startNewChat() },
-                icon = Icons.Rounded.Edit,
+                icon = Icons.Rounded.Add,
                 label = stringResource(R.string.nui_new_chat),
             )
         }
@@ -1278,7 +1303,7 @@ private fun ChatComposerBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .nuiGlass(composerShape, shadowElevation = 12.dp)
+                .nuiGlass(composerShape, shadowElevation = 12.dp, opaque = true)
                 .animateContentSize(
                     animationSpec = nuiMorphSizeSpec(reduceMotion),
                     alignment = Alignment.BottomCenter,
@@ -1631,7 +1656,7 @@ private fun ChatComposerBar(
                         ) {
                             DictationBar(
                                 partialText = voice.partialText,
-                                levels = voice.levels,
+                                levelSource = { voice.latestLevel },
                                 onCancel = {
                                     voice.cancelDictationBar()
                                     focusRequester.requestFocus()
@@ -1712,13 +1737,12 @@ private fun ChatComposerBar(
 @Composable
 private fun DictationBar(
     partialText: String,
-    levels: List<Float>,
+    levelSource: () -> Float,
     onCancel: () -> Unit,
     onStop: () -> Unit,
     onSend: () -> Unit,
 ) {
     val colors = LocalNuiColors.current
-    val level = levels.lastOrNull() ?: 0f
     Column(modifier = Modifier.padding(top = 8.dp)) {
         if (partialText.isNotBlank()) {
             Text(
@@ -1732,38 +1756,46 @@ private fun DictationBar(
             )
             Spacer(Modifier.height(6.dp))
         }
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ComposerIconButton(
-                icon = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.nui_cancel_dictation),
-                onClick = onCancel,
-            )
             DotMatrixScope(
-                youLevel = level,
-                agentLevel = level * 0.85f,
+                youLevel = 0f,
+                agentLevel = 0f,
                 useAgentPalette = false,
+                levelSource = levelSource,
+                leadingInset = 58.dp,
+                trailingInset = 106.dp,
+                modifier = Modifier.matchParentSize(),
+            )
+            Row(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .height(48.dp),
-            )
-            ComposerIconButton(
-                icon = Icons.Rounded.Stop,
-                contentDescription = stringResource(R.string.nui_stop_dictation),
-                onClick = onStop,
-            )
-            ComposerIconButton(
-                icon = Icons.Rounded.ArrowUpward,
-                contentDescription = stringResource(R.string.nui_send_dictation),
-                background = colors.accent,
-                tint = colors.onAccent,
-                onClick = onSend,
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ComposerIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.nui_cancel_dictation),
+                    onClick = onCancel,
+                )
+                Spacer(Modifier.weight(1f))
+                ComposerIconButton(
+                    icon = Icons.Rounded.Stop,
+                    contentDescription = stringResource(R.string.nui_stop_dictation),
+                    onClick = onStop,
+                )
+                ComposerIconButton(
+                    icon = Icons.Rounded.ArrowUpward,
+                    contentDescription = stringResource(R.string.nui_send_dictation),
+                    background = colors.accent,
+                    tint = colors.onAccent,
+                    onClick = onSend,
+                )
+            }
         }
     }
 }
@@ -2412,18 +2444,10 @@ private fun ComposerMenuSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val colors = LocalNuiColors.current
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = colors.onAccent,
-            checkedTrackColor = colors.accent,
-            checkedBorderColor = colors.accent,
-            uncheckedThumbColor = colors.textMuted,
-            uncheckedTrackColor = colors.surfaceStrong,
-            uncheckedBorderColor = colors.borderStrong,
-        ),
+        colors = nuiSwitchColors(),
     )
 }
 

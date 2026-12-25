@@ -177,7 +177,7 @@ struct MacConversationSidebar: View {
     private var newChatButton: some View {
         Button(action: onNewChat) {
             HStack(spacing: 10) {
-                Image(systemName: "square.and.pencil")
+                Image(systemName: "plus")
                     .font(.system(size: 14, weight: .medium))
                 Text("New chat")
                     .font(.system(size: 13, weight: .semibold))

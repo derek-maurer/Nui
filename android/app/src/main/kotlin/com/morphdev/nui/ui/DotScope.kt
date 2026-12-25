@@ -1,5 +1,11 @@
 package com.morphdev.nui.ui
 
+// Legacy Canvas fallback and API 33+ shader dispatch. The shader, simulation
+// and renderer in the sibling DotScope files are ported from OpenCode for
+// Android (anomalyco/opencode-android), MIT License. Copyright (c) 2026 Anomaly.
+// See THIRD_PARTY_NOTICES.md.
+
+import android.os.Build
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -11,7 +17,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -19,6 +30,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.isActive
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -39,14 +51,69 @@ private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
 }
 
 /**
- * Compose dot-matrix oscilloscope matching the Apple `DotScopeView` look:
- * unlit LED grid, warm pearl "you" trace and cool pearl "agent" trace (warm
- * only in dictation), phosphor trails and level amplification. Dots are drawn
- * only inside the open span between controls so nothing renders underneath the
- * buttons.
+ * Dot-matrix oscilloscope matching the Apple `DotScopeView`. On Android 13+
+ * this uses OpenCode Android's 240 Hz simulation and AGSL dot/glow shader; on
+ * older devices it falls back to the Canvas renderer below.
  */
 @Composable
 fun DotMatrixScope(
+    youLevel: Float,
+    agentLevel: Float,
+    modifier: Modifier = Modifier,
+    useAgentPalette: Boolean = true,
+    active: Boolean = true,
+    leadingInset: Dp = 0.dp,
+    trailingInset: Dp = 0.dp,
+    levelSource: (() -> Float)? = null,
+) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ShaderDotMatrixScope(
+            youLevel = youLevel,
+            agentLevel = agentLevel,
+            modifier = modifier,
+            useAgentPalette = useAgentPalette,
+            active = active,
+            leadingInset = leadingInset,
+            trailingInset = trailingInset,
+            levelSource = levelSource,
+        )
+        return
+    }
+    if (levelSource != null) {
+        var legacyLevel by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(levelSource, active) {
+            if (!active) {
+                legacyLevel = 0f
+                return@LaunchedEffect
+            }
+            while (isActive) {
+                withFrameNanos { legacyLevel = levelSource().coerceIn(0f, 1f) }
+            }
+        }
+        LegacyDotMatrixScope(
+            youLevel = legacyLevel,
+            agentLevel = legacyLevel * 0.85f,
+            modifier = modifier,
+            useAgentPalette = false,
+            active = active,
+            leadingInset = leadingInset,
+            trailingInset = trailingInset,
+        )
+    } else {
+        LegacyDotMatrixScope(
+            youLevel = youLevel,
+            agentLevel = agentLevel,
+            modifier = modifier,
+            useAgentPalette = useAgentPalette,
+            active = active,
+            leadingInset = leadingInset,
+            trailingInset = trailingInset,
+        )
+    }
+}
+
+@Composable
+internal fun LegacyDotMatrixScope(
     youLevel: Float,
     agentLevel: Float,
     modifier: Modifier = Modifier,

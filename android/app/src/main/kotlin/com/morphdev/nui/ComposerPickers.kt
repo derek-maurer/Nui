@@ -47,6 +47,7 @@ import com.morphdev.nui.core.backends.openwebui.Folder
 import com.morphdev.nui.core.backends.openwebui.OpenWebUITool
 import com.morphdev.nui.ui.LocalNuiColors
 import com.morphdev.nui.ui.nuiPointer
+import com.morphdev.nui.ui.nuiSwitchColors
 
 /**
  * Composer tool picker: lists workspace tools and hosted MCP servers from the
@@ -201,6 +202,7 @@ private fun ToolRow(
                 checked = selected,
                 onCheckedChange = { onToggle() },
                 modifier = Modifier.semantics { contentDescription = tool.name },
+                colors = nuiSwitchColors(),
             )
         } else if (canConnect) {
             TextButton(

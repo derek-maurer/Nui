@@ -61,8 +61,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -218,7 +220,14 @@ internal fun MessageRow(
                 ThinkingIndicator()
             }
         } else {
-            NuiMarkdown(message.content)
+            val citations = remember(message.sources) {
+                CitationParser.flatten(message.sources)
+            }
+            NuiMarkdown(
+                message.content,
+                citations = citations,
+                rendersCitations = true,
+            )
             if (message.done) {
                 val mediaPreviews = remember(message.content) {
                     ChatMediaExtractor.previews(message.content)
@@ -581,20 +590,39 @@ private fun MessageActionIcon(
     val colors = LocalNuiColors.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val fill = Brush.verticalGradient(
+        if (active) {
+            listOf(
+                colors.accent.copy(alpha = 0.30f),
+                colors.accent.copy(alpha = 0.14f),
+            )
+        } else {
+            listOf(
+                colors.text.copy(alpha = 0.11f),
+                colors.text.copy(alpha = 0.04f),
+            )
+        },
+    )
+    val edge = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (active) 0.34f else 0.20f),
+            if (active) colors.accent.copy(alpha = 0.45f) else colors.border,
+        ),
+    )
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(34.dp)
             .graphicsLayer { alpha = if (pressed) 0.65f else 1f }
+            .shadow(
+                elevation = if (active) 2.dp else 1.dp,
+                shape = CircleShape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.35f),
+                spotColor = Color.Black.copy(alpha = 0.35f),
+            )
             .clip(CircleShape)
-            .background(
-                if (active) colors.accent.copy(alpha = 0.16f) else colors.text.copy(alpha = 0.055f),
-                CircleShape,
-            )
-            .border(
-                0.75.dp,
-                if (active) colors.accent.copy(alpha = 0.35f) else colors.text.copy(alpha = 0.09f),
-                CircleShape,
-            )
+            .background(fill, CircleShape)
+            .border(0.75.dp, edge, CircleShape)
             .nuiPointer().clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -607,8 +635,8 @@ private fun MessageActionIcon(
         Icon(
             icon,
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = if (active) colors.accent else colors.textMuted,
+            modifier = Modifier.size(15.dp),
+            tint = if (active) colors.accentText else colors.textMuted,
         )
     }
 }

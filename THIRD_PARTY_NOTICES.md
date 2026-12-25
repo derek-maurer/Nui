@@ -10,10 +10,14 @@ licenses.
 
 The dictation scope and the voice-call Live Activity are adapted from
 [`anomalyco/opencode-mobile`](https://github.com/anomalyco/opencode-mobile)
+under the MIT License. The Android dot scope and streaming dictation engine
+are adapted from
+[`anomalyco/opencode-android`](https://github.com/anomalyco/opencode-android)
 under the MIT License. The full notices and license text are in:
 
 - [`apple/App/Features/Voice/DictationScope/NOTICE.md`](apple/App/Features/Voice/DictationScope/NOTICE.md)
 - [`apple/App/Features/Voice/NOTICE-voice-call.md`](apple/App/Features/Voice/NOTICE-voice-call.md)
+- [`android/NOTICE-opencode-android.md`](android/NOTICE-opencode-android.md)
 
 ## Apple app (Swift)
 

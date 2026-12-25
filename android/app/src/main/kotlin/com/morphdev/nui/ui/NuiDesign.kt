@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -108,6 +110,30 @@ object NuiRadius {
 
 /** RN-style hairline: thinner than a Material divider. */
 val NuiHairline = 0.5.dp
+
+/**
+ * Palette-matched switch colors. Material's dark defaults use the same
+ * outline token for the unchecked thumb and track, which makes an off switch
+ * look like an empty disabled pill.
+ */
+@Composable
+fun nuiSwitchColors(): SwitchColors {
+    val colors = LocalNuiColors.current
+    return SwitchDefaults.colors(
+        checkedThumbColor = colors.onAccent,
+        checkedTrackColor = colors.accent,
+        checkedBorderColor = colors.accent,
+        uncheckedThumbColor = colors.textMuted,
+        uncheckedTrackColor = colors.surfaceStrong,
+        uncheckedBorderColor = colors.borderStrong,
+        disabledCheckedThumbColor = colors.textFaint,
+        disabledCheckedTrackColor = colors.accent.copy(alpha = 0.38f),
+        disabledCheckedBorderColor = colors.accent.copy(alpha = 0.38f),
+        disabledUncheckedThumbColor = colors.textFaint,
+        disabledUncheckedTrackColor = colors.surfaceMuted,
+        disabledUncheckedBorderColor = colors.borderStrong,
+    )
+}
 
 /** Hand cursor over custom clickables on tablet/desktop pointer devices. */
 fun Modifier.nuiPointer(): Modifier = pointerHoverIcon(PointerIcon.Hand)

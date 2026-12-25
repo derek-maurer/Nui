@@ -1,7 +1,9 @@
 package com.morphdev.nui.voice
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -62,7 +64,82 @@ interface SpeechPlayback {
     fun destroy()
 }
 
+/**
+ * Dictation engine. Android 13+ streams our own microphone PCM into the
+ * on-device SpeechRecognizer (or the default service preferring offline) for
+ * immediate partials and PCM-derived levels; older devices use the platform
+ * recognizer's own microphone path.
+ */
+@SuppressLint("NewApi")
 class AndroidSpeechDictation(
+    private val context: Context,
+) : SpeechDictation {
+    private var streaming: AndroidStreamingDictation? = null
+    private var legacy: LegacyAndroidSpeechDictation? = null
+
+    override val isAvailable: Boolean
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context) ||
+                SpeechRecognizer.isRecognitionAvailable(context)
+        } else {
+            SpeechRecognizer.isRecognitionAvailable(context)
+        }
+
+    override fun start(
+        onPartial: (String) -> Unit,
+        onFinal: (String) -> Unit,
+        onError: (String) -> Unit,
+    ) = startLevelAware(onPartial, onFinal, onError) {}
+
+    override fun startLevelAware(
+        onPartial: (String) -> Unit,
+        onFinal: (String) -> Unit,
+        onError: (String) -> Unit,
+        onLevel: (Float) -> Unit,
+    ) {
+        cancel()
+        if (!isAvailable) {
+            onError("Speech recognition is unavailable.")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val engine = AndroidStreamingDictation(context, onPartial, onFinal, onError, onLevel)
+            streaming = engine
+            engine.start()
+        } else {
+            val engine = LegacyAndroidSpeechDictation(context)
+            legacy = engine
+            engine.startLevelAware(onPartial, onFinal, onError, onLevel)
+        }
+    }
+
+    override fun stop() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            streaming?.stop()
+        }
+        legacy?.stop()
+    }
+
+    override fun cancel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            streaming?.cancel()
+        }
+        streaming = null
+        legacy?.cancel()
+        legacy = null
+    }
+
+    override fun destroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            streaming?.destroy()
+        }
+        streaming = null
+        legacy?.destroy()
+        legacy = null
+    }
+}
+
+private class LegacyAndroidSpeechDictation(
     private val context: Context,
 ) : SpeechDictation {
     private val mainHandler = Handler(Looper.getMainLooper())

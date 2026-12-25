@@ -65,6 +65,7 @@ import com.morphdev.nui.core.voice.StandardVoiceAdapter
 import com.morphdev.nui.ui.LocalNuiColors
 import com.morphdev.nui.ui.NuiCenteredContent
 import com.morphdev.nui.ui.NuiHairline
+import com.morphdev.nui.ui.nuiSwitchColors
 import androidx.compose.ui.res.stringResource
 import com.morphdev.nui.ui.nuiPointer
 
@@ -776,6 +777,7 @@ private fun SwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             modifier = Modifier.semantics { contentDescription = label },
+            colors = nuiSwitchColors(),
         )
     }
 }
@@ -957,6 +959,7 @@ private fun DefaultToolsDialog(model: NuiViewModel, onDismiss: () -> Unit) {
                             checked = model.isDefaultTool(tool.id),
                             onCheckedChange = { model.toggleDefaultTool(tool.id) },
                             enabled = tool.authenticated,
+                            colors = nuiSwitchColors(),
                         )
                     }
                 }
