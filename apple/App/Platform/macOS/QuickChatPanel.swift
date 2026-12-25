@@ -68,8 +68,20 @@ final class QuickChatPanelController {
         let panel = panel ?? makePanel()
         self.panel = panel
         position(panel)
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+        // This is a non-activating panel: show it and make it key without
+        // activating the app, otherwise activation restores the main window's
+        // composer as key and the quick-chat field never gets the keyboard.
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        DispatchQueue.main.async { [weak panel] in
+            guard let panel else { return }
+            if !panel.isKeyWindow {
+                panel.makeKey()
+            }
+            // onAppear only runs the first time the hosting view is mounted;
+            // ask the view to restore first responder on every show.
+            NotificationCenter.default.post(name: .nuiQuickChatFocus, object: nil)
+        }
     }
 
     private func makePanel() -> QuickChatPanel {
@@ -83,6 +95,9 @@ final class QuickChatPanelController {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = .floating
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.isMovableByWindowBackground = true
         panel.contentView = NSHostingView(

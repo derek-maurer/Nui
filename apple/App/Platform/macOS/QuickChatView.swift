@@ -116,7 +116,15 @@ struct QuickChatView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(NuiColors.borderStrong, lineWidth: 1)
         }
-        .onAppear { postResize() }
+        .onAppear {
+            postResize()
+            requestInputFocus()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .nuiQuickChatFocus)
+        ) { _ in
+            requestInputFocus()
+        }
         .onChange(of: model.pendingAttachments.count) { postResize() }
         .fileImporter(
             isPresented: $fileImporterPresented,
@@ -138,13 +146,6 @@ struct QuickChatView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(attachmentError ?? "")
-        }
-        .onAppear {
-            focused = true
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(50))
-                focused = true
-            }
         }
         .task {
             await model.refreshModelsIfNeeded()
@@ -327,6 +328,15 @@ struct QuickChatView: View {
     }
 
     // MARK: - Actions
+
+    /// Force a fresh focus pass even when `focused` was already true, so a
+    /// repeated hotkey show always makes the panel's text view first responder.
+    private func requestInputFocus() {
+        focused = false
+        DispatchQueue.main.async {
+            focused = true
+        }
+    }
 
     private var canSubmit: Bool {
         model.isAuthenticated

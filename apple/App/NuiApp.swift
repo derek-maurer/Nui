@@ -12,6 +12,7 @@ extension Notification.Name {
     static let nuiShowAutomations = Notification.Name("Nui.showAutomations")
     static let nuiNewAutomation = Notification.Name("Nui.newAutomation")
     static let nuiQuickChatHotkeyChanged = Notification.Name("Nui.quickChatHotkeyChanged")
+    static let nuiQuickChatFocus = Notification.Name("Nui.quickChatFocus")
     #if DEBUG
     static let nuiOpenFolderDemo = Notification.Name("Nui.openFolderDemo")
     #endif
