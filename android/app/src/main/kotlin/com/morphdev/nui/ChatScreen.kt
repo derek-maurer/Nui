@@ -1267,6 +1267,7 @@ private fun ChatComposerBar(
 
     Column(
         modifier = modifier
+            .background(colors.background)
             .padding(horizontal = 12.dp)
             .padding(top = 6.dp, bottom = 4.dp),
     ) {

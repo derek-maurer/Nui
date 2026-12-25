@@ -29,8 +29,8 @@ fun Modifier.nuiGlass(
     val topAlpha: Float
     val bottomAlpha: Float
     if (opaque) {
-        topAlpha = if (accentTint) 0.98f else 0.97f
-        bottomAlpha = if (accentTint) 0.95f else 0.94f
+        topAlpha = 1f
+        bottomAlpha = 1f
     } else {
         topAlpha = if (accentTint) 0.94f else 0.88f
         bottomAlpha = if (accentTint) 0.80f else 0.70f
