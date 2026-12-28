@@ -699,6 +699,119 @@ final class OpenWebUIClientTests: XCTestCase {
         )
     }
 
+    func testRefreshRetriesReuseRequestIDAfterTransientFailure() async throws {
+        let requestIDs = StringListBox()
+        let attempts = CounterBox()
+        let future = Int64(Date().timeIntervalSince1970) + 900
+        MockURLProtocol.handler = { request in
+            let path = request.url?.path ?? ""
+            if path == "/api/v1/auths/sessions/refresh" {
+                let body = try XCTUnwrap(requestBody(request))
+                let json = try XCTUnwrap(
+                    JSONSerialization.jsonObject(with: body) as? [String: Any]
+                )
+                requestIDs.append(try XCTUnwrap(json["request_id"] as? String))
+                if attempts.increment() == 1 {
+                    return (response(request, status: 503), Data(#"{"detail":"Unavailable"}"#.utf8))
+                }
+                return (
+                    response(request, status: 200),
+                    Data(
+                        """
+                        {"session_id":"session-1","token":"token-2","expires_at":\(future),"refresh_token":"refresh-2"}
+                        """.utf8
+                    )
+                )
+            }
+            if path == "/api/v1/chats" {
+                XCTAssertEqual(
+                    request.value(forHTTPHeaderField: "Authorization"),
+                    "Bearer token-2"
+                )
+                return (response(request, status: 200), Data("[]".utf8))
+            }
+            XCTFail("Unexpected path \(path)")
+            return (response(request, status: 500), Data())
+        }
+        let client = try OpenWebUIClient(
+            baseURL: "https://example.test",
+            token: "token-1",
+            refreshToken: "refresh-1",
+            expiresAt: Int64(Date().timeIntervalSince1970) - 60,
+            session: testSession()
+        )
+
+        do {
+            _ = try await client.listConversations()
+            XCTFail("Expected transient refresh failure")
+        } catch let error as NuiError {
+            XCTAssertFalse(error.isAuthenticationRejection)
+            XCTAssertEqual(error, .remote("Unavailable", code: 503))
+        }
+
+        let restarted = try OpenWebUIClient(
+            baseURL: "https://example.test",
+            token: "token-1",
+            refreshToken: "refresh-1",
+            expiresAt: Int64(Date().timeIntervalSince1970) - 60,
+            session: testSession()
+        )
+        _ = try await restarted.listConversations()
+        XCTAssertEqual(requestIDs.values.count, 2)
+        XCTAssertEqual(requestIDs.values[0], requestIDs.values[1])
+    }
+
+    func testNativeSessionUpgradeEligibilityRequiresSessionJWT() {
+        func jwt(_ payload: String) -> String {
+            let encoded = Data(payload.utf8).base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_")
+                .replacingOccurrences(of: "=", with: "")
+            return "e30.\(encoded).sig"
+        }
+        XCTAssertTrue(
+            OpenWebUISessionToken.canUpgradeToNativeSession(
+                jwt(#"{"id":"user-1","sid":"session-1","typ":"session"}"#)
+            )
+        )
+        XCTAssertFalse(OpenWebUISessionToken.canUpgradeToNativeSession("sk-api-key"))
+        XCTAssertFalse(
+            OpenWebUISessionToken.canUpgradeToNativeSession(jwt(#"{"id":"user-1"}"#))
+        )
+        XCTAssertFalse(OpenWebUISessionToken.canUpgradeToNativeSession("opaque-token"))
+    }
+
+    func testTransientRefreshFailureIsNotAuthenticationRejection() async throws {
+        let future = Int64(Date().timeIntervalSince1970) + 900
+        MockURLProtocol.handler = { request in
+            let path = request.url?.path ?? ""
+            switch path {
+            case "/api/v1/auths", "/api/v1/auths/":
+                return (response(request, status: 401), Data(#"{"detail":"Invalid token"}"#.utf8))
+            case "/api/v1/auths/sessions/refresh":
+                return (response(request, status: 503), Data(#"{"detail":"Unavailable"}"#.utf8))
+            default:
+                XCTFail("Unexpected path \(path)")
+                return (response(request, status: 500), Data())
+            }
+        }
+        let client = try OpenWebUIClient(
+            baseURL: "https://example.test",
+            token: "token-1",
+            refreshToken: "refresh-1",
+            expiresAt: future,
+            session: testSession()
+        )
+
+        do {
+            _ = try await client.validateSession()
+            XCTFail("Expected transient refresh failure")
+        } catch let error as NuiError {
+            XCTAssertFalse(error.isAuthenticationRejection)
+            XCTAssertEqual(error, .remote("Unavailable", code: 503))
+        }
+    }
+
     func testCreateNativeSessionExchangesBootstrapToken() async throws {
         let future = Int64(Date().timeIntervalSince1970) + 900
         MockURLProtocol.handler = { request in
@@ -735,6 +848,31 @@ final class OpenWebUIClientTests: XCTestCase {
 
 private final class CredentialsBox: @unchecked Sendable {
     var values: [OpenWebUISessionCredentials] = []
+}
+
+private final class StringListBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [String] = []
+
+    var values: [String] {
+        lock.withLock { storage }
+    }
+
+    func append(_ value: String) {
+        lock.withLock { storage.append(value) }
+    }
+}
+
+private final class CounterBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func increment() -> Int {
+        lock.withLock {
+            count += 1
+            return count
+        }
+    }
 }
 
 private func requestBody(_ request: URLRequest) -> Data? {

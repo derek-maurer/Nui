@@ -167,16 +167,17 @@ class OpenWebUIClient(
     }
 
     suspend fun refreshSession(failedToken: String? = null): OpenWebUISessionCredentials? =
-        sessionState.refresh(failedToken = failedToken, perform = { refreshToken ->
-            performSessionRefresh(refreshToken)
+        sessionState.refresh(failedToken = failedToken, perform = { refreshToken, requestId ->
+            performSessionRefresh(refreshToken, requestId)
         })
 
     private suspend fun performSessionRefresh(
         refreshToken: String,
+        requestId: String,
     ): OpenWebUISessionCredentials {
         val body = buildJsonObject {
             put("refresh_token", refreshToken)
-            put("request_id", java.util.UUID.randomUUID().toString().lowercase())
+            put("request_id", requestId)
         }
         val root = executeJsonRaw(
             Request.Builder()
@@ -429,6 +430,7 @@ class OpenWebUIClient(
     ): T {
         var effective = request
         var usedToken: String? = null
+        var refreshedOnce = false
         val authorized = request.header("Authorization") != null
         if (authorized) {
             val fresh = ensureFreshToken()
@@ -445,10 +447,11 @@ class OpenWebUIClient(
             } catch (_: IOException) {
                 throw NuiError.Network("The server could not be reached.")
             }
-            if (response.code == 401 && authorized && usedToken != null) {
+            if (response.code == 401 && authorized && usedToken != null && !refreshedOnce) {
                 response.close()
                 val refreshed = refreshSession(failedToken = usedToken)
                 if (refreshed != null) {
+                    refreshedOnce = true
                     usedToken = refreshed.token
                     effective = request.newBuilder()
                         .header("Authorization", "Bearer ${refreshed.token}")

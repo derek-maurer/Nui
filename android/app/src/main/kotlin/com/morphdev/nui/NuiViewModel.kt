@@ -36,6 +36,7 @@ import com.morphdev.nui.core.backends.openwebui.ConversationListSocketEvent
 import com.morphdev.nui.core.backends.openwebui.ConversationSummary
 import com.morphdev.nui.core.backends.openwebui.OpenWebUISessionCredentials
 import com.morphdev.nui.core.backends.openwebui.Folder
+import com.morphdev.nui.core.backends.openwebui.isUpgradeableOpenWebUISessionToken
 import com.morphdev.nui.core.backends.openwebui.SocketIOEvent
 import com.morphdev.nui.core.backends.openwebui.createEventSocket
 import com.morphdev.nui.core.backends.openwebui.parseConversationListSocketEvent
@@ -616,14 +617,33 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                     phase = Phase.SignIn
                     return@launch
                 }
-                token = storedToken
+                var credentials = stored ?: ConnectionCredentials()
+                token = credentials.token ?: storedToken
                 restoreGatewayOAuthIfAvailable()
+                ensureAccountScope(currentProfile, currentAccount)
+
+                // Cache-first: the workspace opens with whatever is on disk and
+                // any credential upgrade or network refresh happens behind it.
+                hydrateCachedLaunchData(launchStarted)
+                loadStoredQueue()
+                loadStoredGatewayDecisions()
+                phase = Phase.Chat
+                launchLog("workspace", launchStarted)
+
+                if (currentProfile.kind == BackendKind.OPEN_WEB_UI) {
+                    credentials = upgradeLegacyOpenWebUICredentials(
+                        currentProfile,
+                        credentials,
+                        currentAccount.scope,
+                    )
+                    token = credentials.token ?: storedToken
+                }
                 val resolved = container.backend(
                     profile = currentProfile,
                     token = token ?: storedToken,
-                    refreshToken = stored?.refreshToken,
-                    expiresAt = stored?.expiresAt,
-                    sessionId = stored?.sessionKey,
+                    refreshToken = credentials.refreshToken,
+                    expiresAt = credentials.expiresAt,
+                    sessionId = credentials.sessionKey,
                     onSessionRefreshed = sessionRefreshCallback(currentAccount.scope),
                 )
                 backend = resolved
@@ -631,15 +651,6 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                 val webUI = resolved as? OpenWebUIClient
                 client = webUI
                 if (webUI != null) startConversationListSocket()
-                ensureAccountScope(currentProfile, currentAccount)
-
-                // Cache-first: the workspace opens with whatever is on disk and
-                // the network refresh happens behind it.
-                hydrateCachedLaunchData(launchStarted)
-                loadStoredQueue()
-                loadStoredGatewayDecisions()
-                phase = Phase.Chat
-                launchLog("workspace", launchStarted)
 
                 if (webUI != null) {
                     refreshOpenWebUI(webUI, currentAccount)
@@ -680,6 +691,43 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         }
         if (account?.scope == scope) {
             viewModelScope.launch { token = refreshed.token }
+        }
+    }
+
+    private suspend fun upgradeLegacyOpenWebUICredentials(
+        profile: ConnectionProfile,
+        credentials: ConnectionCredentials,
+        scope: com.morphdev.nui.core.connections.AccountScope,
+    ): ConnectionCredentials {
+        val legacyToken = credentials.token?.takeIf { it.isNotEmpty() } ?: return credentials
+        if (profile.kind != BackendKind.OPEN_WEB_UI) return credentials
+        if (!credentials.refreshToken.isNullOrEmpty() && credentials.expiresAt != null) {
+            return credentials
+        }
+        if (!isUpgradeableOpenWebUISessionToken(legacyToken)) return credentials
+        return try {
+            val bootstrap = OpenWebUIClient(
+                baseUrl = profile.baseUrl,
+                token = legacyToken,
+                headers = profile.headers,
+            )
+            val session = bootstrap.createNativeSession("Nui")
+            val refreshed = session.refreshToken?.takeIf { it.isNotEmpty() } ?: return credentials
+            val upgraded = credentials.copy(
+                token = session.token,
+                refreshToken = refreshed,
+                expiresAt = session.expiresAt,
+                sessionKey = session.sessionId ?: credentials.sessionKey,
+            )
+            container.vault.saveCredentials(scope, upgraded)
+            upgraded
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: Exception) {
+            // An already-expired token will fail validation and route to
+            // sign-in. For a transient failure keep the cached workspace and
+            // retry the exchange on the next launch.
+            credentials
         }
     }
 
@@ -976,9 +1024,15 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                     token = result.token,
                     headers = currentProfile.headers,
                 )
-                val nativeSession = runCatching {
+                val nativeSession = try {
                     bootstrap.createNativeSession("Nui on Android")
-                }.getOrNull()
+                } catch (failure: NuiError.Remote) {
+                    // Older Open WebUI servers don't expose native sessions;
+                    // their sign-in token is long-lived. On current servers a
+                    // failed exchange must not silently save a token that dies
+                    // in minutes.
+                    if (failure.code == 404 || failure.code == 405) null else throw failure
+                }
                 val credentials = ConnectionCredentials(
                     token = nativeSession?.token ?: result.token,
                     sessionKey = nativeSession?.sessionId,
@@ -4606,7 +4660,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         val registry = container.vault.loadRegistry()
         val target = registry.accounts.firstOrNull { it.id == accountId } ?: return
         val targetProfile = registry.connections.firstOrNull { it.id == target.connectionId } ?: return
-        val credentials = container.vault.loadCredentials(target.scope) ?: return
+        var credentials = container.vault.loadCredentials(target.scope) ?: return
         stop()
         stopConversationListSocket()
         this.profile = targetProfile
@@ -4636,6 +4690,16 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         showSettings = false
         phase = Phase.Chat
         viewModelScope.launch {
+            if (targetProfile.kind == BackendKind.OPEN_WEB_UI) {
+                credentials = upgradeLegacyOpenWebUICredentials(
+                    targetProfile,
+                    credentials,
+                    target.scope,
+                )
+                if (account?.scope == target.scope) {
+                    token = credentials.token
+                }
+            }
             ensureAccountScope(targetProfile, target)
             val resolved = container.backend(
                 profile = targetProfile,

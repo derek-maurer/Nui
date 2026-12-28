@@ -2524,7 +2524,7 @@ final class AppModel {
                 return
             }
 
-            guard let credentials = try vault.loadCredentials(scope: account.scope) else {
+            guard var credentials = try vault.loadCredentials(scope: account.scope) else {
                 phase = .signIn
                 return
             }
@@ -2553,18 +2553,32 @@ final class AppModel {
             token = storedToken
             syncWatchConnection()
 
+            // Show the workspace with cached data immediately, then upgrade
+            // credentials if needed and validate/refresh everything in parallel.
+            hydrateCachedData()
+            phase = .workspace
+            launchLog.info("launch: workspace shown at \(self.ms(since: launchStarted), privacy: .public)ms")
+
+            if profile.kind == .openWebUI {
+                do {
+                    credentials = try await upgradeLegacyOpenWebUICredentials(
+                        profile: profile,
+                        credentials: credentials,
+                        scope: account.scope
+                    )
+                } catch {
+                    return
+                }
+                token = credentials.token
+                syncWatchConnection()
+            }
+
             let api = try makeOpenWebUIClient(
                 profile: profile,
                 credentials: credentials,
                 scope: account.scope
             )
             client = api
-
-            // Show the workspace with cached data immediately, then validate
-            // and refresh everything in parallel.
-            hydrateCachedData()
-            phase = .workspace
-            launchLog.info("launch: workspace shown at \(self.ms(since: launchStarted), privacy: .public)ms")
 
             startConversationListSocket()
             async let validation = api.validateSession()
@@ -2708,7 +2722,7 @@ final class AppModel {
             errorMessage = "The saved connection is missing."
             return
         }
-        guard let credentials = try? vault.loadCredentials(scope: target.scope) else {
+        guard var credentials = try? vault.loadCredentials(scope: target.scope) else {
             errorMessage = "Sign in to this account again."
             return
         }
@@ -2780,13 +2794,26 @@ final class AppModel {
             return
         }
         do {
+            hydrateCachedData()
+            if targetProfile.kind == .openWebUI {
+                do {
+                    credentials = try await upgradeLegacyOpenWebUICredentials(
+                        profile: targetProfile,
+                        credentials: credentials,
+                        scope: target.scope
+                    )
+                } catch {
+                    return
+                }
+                self.token = credentials.token
+                syncWatchConnection()
+            }
             let api = try makeOpenWebUIClient(
                 profile: targetProfile,
                 credentials: credentials,
                 scope: target.scope
             )
             client = api
-            hydrateCachedData()
             startConversationListSocket()
             configuration = try? await api.configuration()
             await loadModels()
@@ -2823,7 +2850,19 @@ final class AppModel {
                 token: result.token,
                 customHeaders: profile.headers
             )
-            let nativeSession = try? await bootstrapClient.createNativeSession(name: "Nui on iOS")
+            let nativeSession: OpenWebUISessionCredentials?
+            do {
+                nativeSession = try await bootstrapClient.createNativeSession(name: "Nui on iOS")
+            } catch let error as NuiError {
+                // Older Open WebUI servers don't expose native sessions; their
+                // sign-in token is long-lived. On current servers a failed
+                // exchange must not silently save a token that dies in minutes.
+                if case .remote(_, let code) = error, code == 404 || code == 405 {
+                    nativeSession = nil
+                } else {
+                    throw error
+                }
+            }
             let credentials = ConnectionCredentials(
                 token: nativeSession?.token ?? result.token,
                 sessionKey: nativeSession?.sessionID,
@@ -6238,6 +6277,50 @@ final class AppModel {
         registry.activeConnectionID = profile.id
         registry.activeAccountID = account.id
         _ = try vault.saveRegistry(registry)
+    }
+
+    private func upgradeLegacyOpenWebUICredentials(
+        profile: ConnectionProfile,
+        credentials: ConnectionCredentials,
+        scope: AccountScope
+    ) async throws -> ConnectionCredentials {
+        let token = credentials.token ?? ""
+        guard profile.kind == .openWebUI,
+              !token.isEmpty,
+              OpenWebUISessionToken.canUpgradeToNativeSession(token),
+              (credentials.refreshToken ?? "").isEmpty || credentials.expiresAt == nil
+        else {
+            return credentials
+        }
+        do {
+            let bootstrap = try OpenWebUIClient(
+                baseURL: profile.baseURL,
+                token: token,
+                customHeaders: profile.headers
+            )
+            let session = try await bootstrap.createNativeSession(name: "Nui")
+            guard let refreshToken = session.refreshToken, !refreshToken.isEmpty else {
+                return credentials
+            }
+            var upgraded = credentials
+            upgraded.token = session.token
+            upgraded.refreshToken = refreshToken
+            upgraded.expiresAt = session.expiresAt
+            if let sessionID = session.sessionID {
+                upgraded.sessionKey = sessionID
+            }
+            try vault.saveCredentials(upgraded, scope: scope)
+            return upgraded
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as NuiError where error == .cancelled {
+            throw error
+        } catch {
+            // An already-expired token will fail validation and route to
+            // sign-in. For a transient failure keep the cached workspace and
+            // retry the exchange on the next launch.
+            return credentials
+        }
     }
 
     private func makeOpenWebUIClient(

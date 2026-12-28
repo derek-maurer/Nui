@@ -1,4 +1,28 @@
+import CryptoKit
 import Foundation
+
+/// Whether a stored credential can be exchanged for a renewable native
+/// session. Older servers and API keys cannot use `/api/v1/auths/sessions`.
+public enum OpenWebUISessionToken {
+    public static func canUpgradeToNativeSession(_ token: String) -> Bool {
+        guard !token.isEmpty, !token.hasPrefix("sk-") else { return false }
+        let parts = token.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3 else { return false }
+        var encoded = String(parts[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while encoded.count % 4 != 0 {
+            encoded.append("=")
+        }
+        guard let data = Data(base64Encoded: encoded),
+              let payload = try? JSONDecoder.nui.decode(JSONValue.self, from: data),
+              let sessionID = payload["sid"]?.stringValue
+        else {
+            return false
+        }
+        return !sessionID.isEmpty
+    }
+}
 
 /// Credentials for a renewable Open WebUI human session. Native clients get
 /// the access token and its rotated refresh token from `/api/v1/auths/sessions`.
@@ -86,7 +110,7 @@ final class OpenWebUISessionState: @unchecked Sendable {
     /// `failedToken`; otherwise runs one shared refresh task.
     func requestRefresh(
         failedToken: String?,
-        makeTask: @escaping @Sendable (String) -> Task<OpenWebUISessionCredentials, Error>
+        makeTask: @escaping @Sendable (String, String) -> Task<OpenWebUISessionCredentials, Error>
     ) async throws -> OpenWebUISessionCredentials? {
         if let snapshot = resolvedSnapshot(failedToken: failedToken) {
             return snapshot
@@ -116,7 +140,7 @@ final class OpenWebUISessionState: @unchecked Sendable {
     }
 
     private func beginOrGetRefreshTask(
-        makeTask: @escaping @Sendable (String) -> Task<OpenWebUISessionCredentials, Error>
+        makeTask: @escaping @Sendable (String, String) -> Task<OpenWebUISessionCredentials, Error>
     ) -> Task<OpenWebUISessionCredentials, Error>? {
         withLock {
             if let refreshTask {
@@ -125,10 +149,29 @@ final class OpenWebUISessionState: @unchecked Sendable {
             guard let refreshToken, !refreshToken.isEmpty else {
                 return nil
             }
-            let task = makeTask(refreshToken)
+            // Derive one request_id from the refresh token itself so retries
+            // after a lost response reuse it even across app restarts. Open
+            // WebUI returns the already-rotated credentials for a repeated
+            // request_id; a different one looks like replay and revokes the
+            // whole session.
+            let requestID = Self.requestID(for: refreshToken)
+            let task = makeTask(refreshToken, requestID)
             refreshTask = task
             return task
         }
+    }
+
+    private static func requestID(for refreshToken: String) -> String {
+        var bytes = Array(SHA256.hash(data: Data(refreshToken.utf8)).prefix(16))
+        bytes[6] = (bytes[6] & 0x0F) | 0x40
+        bytes[8] = (bytes[8] & 0x3F) | 0x80
+        let uuid = UUID(uuid: (
+            bytes[0], bytes[1], bytes[2], bytes[3],
+            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11],
+            bytes[12], bytes[13], bytes[14], bytes[15]
+        ))
+        return uuid.uuidString.lowercased()
     }
 
     private func clearRefreshTask() {
