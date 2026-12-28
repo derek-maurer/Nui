@@ -208,7 +208,7 @@ struct NewChatControlIntent: AppIntent {
     static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult {
-        UserDefaults(suiteName: "group.com.morphdev.nui")?
+        UserDefaults(suiteName: "group.com.morphdev.OpenNativeUI")?
             .set(true, forKey: "nui.pendingNewChatLaunch")
         return .result()
     }
@@ -237,7 +237,7 @@ struct VoiceControlIntent: AppIntent {
     static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult {
-        UserDefaults(suiteName: "group.com.morphdev.nui")?
+        UserDefaults(suiteName: "group.com.morphdev.OpenNativeUI")?
             .set(true, forKey: "nui.pendingVoiceLaunch")
         return .result()
     }

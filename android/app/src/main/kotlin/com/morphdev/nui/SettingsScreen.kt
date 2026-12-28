@@ -244,6 +244,18 @@ fun SettingsScreen(model: NuiViewModel) {
                 }
 
                 SettingsCard(stringResource(R.string.nui_voice)) {
+                    SwitchRow(
+                        label = "Speak dictated replies",
+                        checked = model.autoSpeakDictationReplies,
+                        onCheckedChange = model::setAutoSpeakDictationReplies,
+                    )
+                    Text(
+                        "Dictation replies start speaking as the first sentence streams in.",
+                        fontSize = 12.sp,
+                        color = colors.textMuted,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                    SettingsDivider()
                     VoiceAdapterPicker(
                         selected = model.voicePreferences.adapter,
                         onSelect = model::setVoiceAdapter,

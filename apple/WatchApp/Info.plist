@@ -36,6 +36,6 @@
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>
-	<string>com.morphdev.nui</string>
+	<string>com.morphdev.OpenNativeUI</string>
 </dict>
 </plist>

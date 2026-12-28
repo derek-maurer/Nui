@@ -57,6 +57,10 @@ interface SpeechPlayback {
     val supportsSeek: Boolean get() = false
     fun setStateListener(listener: ((SpeechPlaybackState) -> Unit)?) {}
     fun speak(text: String, onDone: () -> Unit)
+    /** Streaming session: enqueue chunks then call [finishStream]. */
+    fun beginStream(onDone: () -> Unit) { onDone() }
+    fun appendChunk(text: String) {}
+    fun finishStream() {}
     fun pause() {}
     fun resume() {}
     fun seekBy(deltaMs: Long) {}

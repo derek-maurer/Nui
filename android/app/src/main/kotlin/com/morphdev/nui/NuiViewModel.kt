@@ -144,6 +144,9 @@ import com.morphdev.nui.core.chat.QueueSendNowAction
 import com.morphdev.nui.core.chat.QueueSendNowPolicy
 import com.morphdev.nui.voice.VoicePreferencesStore
 import com.morphdev.nui.voice.SpeechPlayback
+import com.morphdev.nui.core.voice.StreamingSpeechPipeline
+import com.morphdev.nui.voice.ReadAloudPlayback
+import com.morphdev.nui.voice.VoiceController
 import com.morphdev.nui.voice.RealtimeChatRecorder
 import com.morphdev.nui.voice.RealtimeChatSaver
 import com.morphdev.nui.voice.RealtimeChatSink
@@ -252,6 +255,22 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     private val voiceStore = VoicePreferencesStore(container.appContext)
     var voicePreferences by mutableStateOf(voiceStore.load())
         private set
+    private class DictationSpeechTurn(val messageId: String) {
+        val pipeline = StreamingSpeechPipeline()
+        var hasStartedSpeaking = false
+        var pipelineFinished = false
+    }
+
+    private var dictationSpeechTurn: DictationSpeechTurn? = null
+    private var voiceControllerInstance: VoiceController? = null
+
+    /** Shared dictation + read-aloud controller hosted by the view model so
+     *  streamed dictation auto-speak and manual read-aloud use one player. */
+    val voiceController: VoiceController
+        get() = voiceControllerInstance ?: VoiceController(
+            AndroidSpeechDictation(container.appContext),
+            makeSpeechPlayback(),
+        ).also { voiceControllerInstance = it }
     private val preferences = container.appContext.getSharedPreferences("nui", 0)
     var appearance by mutableStateOf(
         preferences.getString("nui.appearance", "system") ?: "system",
@@ -958,14 +977,14 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun send(text: String) {
+    fun send(text: String, autoSpeakDictationReply: Boolean = false) {
         if (!voiceDispatch) {
             handsFree?.stop()
         }
         val prompt = text.trim()
         if ((prompt.isEmpty() && pendingAttachments.isEmpty()) || isStreaming) return
         if (client == null) {
-            sendDirect(prompt)
+            sendDirect(prompt, autoSpeakDictationReply)
             return
         }
         val resolved = client ?: return
@@ -992,6 +1011,10 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         currentAssistantId = assistant.id
         isStreaming = true
         error = null
+        stopDictationSpeech()
+        if (autoSpeakDictationReply) {
+            beginDictationSpeech(assistant.id)
+        }
         if (voiceDispatch) {
             requestChatScrollTo(user.id)
         }
@@ -1096,12 +1119,14 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                                     true
                                 }
                                 is SocketTurnEvent.AskUser -> {
+                                    stopDictationSpeech()
                                     pendingAskUser = event.prompt
                                     askSelections = emptyMap()
                                     askOtherAnswers = emptyMap()
                                     true
                                 }
                                 is SocketTurnEvent.Approval -> {
+                                    stopDictationSpeech()
                                     pendingApproval = event.approval
                                     true
                                 }
@@ -1157,6 +1182,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                     pendingAttachments = attachments
                 }
             } finally {
+                finishDictationSpeech(assistant.id)
                 socketTurn?.socket?.close()
                 socket = null
                 isStreaming = false
@@ -1190,7 +1216,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    private fun sendDirect(prompt: String) {
+    private fun sendDirect(prompt: String, autoSpeakDictationReply: Boolean = false) {
         val backend = backend ?: return
         val model = selectedModel ?: return
         val attachments = pendingAttachments
@@ -1220,6 +1246,10 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         messages = messages + user + assistant
         isStreaming = true
         error = null
+        stopDictationSpeech()
+        if (autoSpeakDictationReply) {
+            beginDictationSpeech(assistant.id)
+        }
         sendJob = viewModelScope.launch {
             try {
                 val history = messages.dropLast(1)
@@ -1249,12 +1279,15 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                             is MCPLoopEvent.Text -> appendAssistant(assistant.id, event.delta)
                             is MCPLoopEvent.Reasoning ->
                             appendReasoning(assistant.id, event.delta)
-                            is MCPLoopEvent.AwaitingApproval -> recordStatus(
-                                assistant.id,
-                                "Waiting for tool approval",
-                                action = "tool",
-                                done = false,
-                            )
+                            is MCPLoopEvent.AwaitingApproval -> {
+                                stopDictationSpeech()
+                                recordStatus(
+                                    assistant.id,
+                                    "Waiting for tool approval",
+                                    action = "tool",
+                                    done = false,
+                                )
+                            }
                             is MCPLoopEvent.ToolStarted -> recordStatus(
                                 assistant.id,
                                 "Running ${event.name}",
@@ -1331,6 +1364,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             } catch (failure: Exception) {
                 error = userMessage(failure)
             } finally {
+                finishDictationSpeech(assistant.id)
                 pendingMCPConsent = null
                 mcpConsentDeferred = null
                 finishActiveStatus(assistant.id, error != null)
@@ -1427,6 +1461,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun stop() {
+        stopDictationSpeech()
         resolveMCPConsent(false)
         val client = client
         val chatId = activeConversationId
@@ -1443,6 +1478,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun startNewChat() {
+        stopDictationSpeech()
         stopVoiceSession()
         stop()
         chatScrollRequest = null
@@ -1661,6 +1697,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
 
     fun openConversation(id: String) {
         chatScrollRequest = null
+        stopDictationSpeech()
         composerFolderId = conversations.firstOrNull { it.id == id }?.folderId
         selectedToolIds = emptySet()
         val resolved = client
@@ -2668,6 +2705,87 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    val autoSpeakDictationReplies: Boolean
+        get() = voicePreferences.autoSpeakDictationReplies
+
+    fun setAutoSpeakDictationReplies(enabled: Boolean) {
+        updateVoicePreferences { it.copy(autoSpeakDictationReplies = enabled) }
+    }
+
+    /** Stops streaming dictation auto-speak if it owns the active player. */
+    fun stopDictationSpeech() {
+        val turn = dictationSpeechTurn ?: return
+        dictationSpeechTurn = null
+        val voice = voiceControllerInstance
+        if (voice?.speakingMessageId == turn.messageId) {
+            voice.stopSpeaking()
+        }
+    }
+
+    /** Barge-in from the composer mic: stop dictation speech (and any still
+     *  streaming assistant turn) before capture begins. */
+    fun interruptDictationSpeechForInput() {
+        if (dictationSpeechTurn == null) return
+        stopDictationSpeech()
+        if (isStreaming) stop()
+    }
+
+    private fun beginDictationSpeech(messageId: String) {
+        stopDictationSpeech()
+        dictationSpeechTurn = DictationSpeechTurn(messageId)
+        voiceController.beginAutoSpeak(
+            messageId = messageId,
+            title = null,
+            onFinished = { finishedId -> handleDictationSpeechFinished(finishedId) },
+        )
+    }
+
+    private fun feedDictationSpeech(delta: String, messageId: String) {
+        val turn = dictationSpeechTurn ?: return
+        if (turn.messageId != messageId || turn.pipelineFinished) return
+        enqueueDictationSpeech(turn.pipeline.append(delta), messageId)
+    }
+
+    private fun replaceDictationSpeech(fullText: String, messageId: String) {
+        val turn = dictationSpeechTurn ?: return
+        if (turn.messageId != messageId || turn.pipelineFinished) return
+        enqueueDictationSpeech(turn.pipeline.replace(fullText), messageId)
+    }
+
+    private fun enqueueDictationSpeech(chunks: List<String>, messageId: String) {
+        if (chunks.isEmpty()) return
+        val turn = dictationSpeechTurn ?: return
+        if (turn.messageId != messageId) return
+        if (!turn.hasStartedSpeaking) {
+            turn.hasStartedSpeaking = true
+            chunks.firstOrNull()?.let { voiceController.updateAutoSpeakTitle(it) }
+        }
+        chunks.forEach { voiceController.appendAutoSpeakChunk(it) }
+    }
+
+    private fun finishDictationSpeech(messageId: String) {
+        val turn = dictationSpeechTurn ?: return
+        if (turn.messageId != messageId || turn.pipelineFinished) return
+        val chunks = turn.pipeline.finish()
+        turn.pipelineFinished = true
+        val started = turn.hasStartedSpeaking || chunks.isNotEmpty()
+        turn.hasStartedSpeaking = started
+        enqueueDictationSpeech(chunks, messageId)
+        if (started) {
+            voiceController.finishAutoSpeak()
+        } else {
+            dictationSpeechTurn = null
+            if (voiceControllerInstance?.speakingMessageId == messageId) {
+                voiceControllerInstance?.stopSpeaking()
+            }
+        }
+    }
+
+    private fun handleDictationSpeechFinished(messageId: String) {
+        val turn = dictationSpeechTurn ?: return
+        if (turn.messageId == messageId) dictationSpeechTurn = null
+    }
+
     fun setVoiceSpeed(value: Double) {
         updateVoicePreferences { it.copy(speed = value) }
     }
@@ -2711,18 +2829,16 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun makeSpeechPlayback(): SpeechPlayback =
-        if (voicePreferences.serverTTSEnabled && client != null) {
-            ServerSpeechPlayback(
-                context = container.appContext,
-                client = { client },
-                voice = { voicePreferences.serverVoiceID },
-                speed = { voicePreferences.speed },
-            )
-        } else {
-            AndroidSpeechPlayback(container.appContext)
-        }
+        ReadAloudPlayback(
+            context = container.appContext,
+            clientProvider = { client },
+            serverEnabled = { voicePreferences.serverTTSEnabled && client != null },
+            voice = { voicePreferences.serverVoiceID },
+            speed = { voicePreferences.speed },
+        )
 
     fun toggleHandsFree() {
+        stopDictationSpeech()
         if (handsFree?.isActive == true || handsFreeStartJob != null) {
             stopHandsFree()
             return
@@ -2761,6 +2877,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
 
     /** One entry point for the composer: Realtime when supported, Standard otherwise. */
     fun startVoiceSession() {
+        stopDictationSpeech()
         if (canStartRealtimeCall) {
             openRealtimeCall()
         } else {
@@ -3366,6 +3483,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             if (message.id == id) message.copy(content = message.content + delta)
             else message
         }
+        feedDictationSpeech(delta, id)
     }
 
     private fun appendReasoning(id: String, delta: String) {
@@ -3463,6 +3581,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             if (message.id == id) message.copy(content = content)
             else message
         }
+        replaceDictationSpeech(content, id)
     }
 
     fun queueCurrentMessage() {
@@ -4594,6 +4713,8 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
 
     override fun onCleared() {
         stop()
+        voiceControllerInstance?.destroy()
+        voiceControllerInstance = null
         handsFree?.destroy()
         handsFree = null
         super.onCleared()

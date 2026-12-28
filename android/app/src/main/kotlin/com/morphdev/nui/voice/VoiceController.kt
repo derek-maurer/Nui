@@ -37,18 +37,23 @@ class VoiceController(
         private set
     var readAloudDurationMs by mutableStateOf(0L)
         private set
+    var isReadAloudServerBacked by mutableStateOf(playback.isServerBacked)
+        private set
+    var canPauseReadAloud by mutableStateOf(playback.supportsPause)
+        private set
+    var canSeekReadAloud by mutableStateOf(playback.supportsSeek)
+        private set
 
     val isDictationAvailable: Boolean get() = dictation.isAvailable
-    val isReadAloudServerBacked: Boolean get() = playback.isServerBacked
-    val canPauseReadAloud: Boolean get() = playback.supportsPause
-    val canSeekReadAloud: Boolean get() = playback.supportsSeek
     val readAloudSourceLabel: String
-        get() = if (playback.isServerBacked) "Open WebUI voice" else "Device voice"
+        get() = if (isReadAloudServerBacked) "Open WebUI voice" else "Device voice"
 
     private var baseText = ""
     private var onText: ((String) -> Unit)? = null
     private var finalDeferred: CompletableDeferred<String>? = null
     private var readGeneration = 0
+    private var streamMessageId: String? = null
+    private var streamFinishedCallback: (() -> Unit)? = null
 
     init {
         playback.setStateListener { state ->
@@ -57,7 +62,14 @@ class VoiceController(
             isReadAloudPaused = state.isPaused
             readAloudPositionMs = state.positionMs
             readAloudDurationMs = state.durationMs
+            syncPlaybackCapabilities()
         }
+    }
+
+    private fun syncPlaybackCapabilities() {
+        isReadAloudServerBacked = playback.isServerBacked
+        canPauseReadAloud = playback.supportsPause
+        canSeekReadAloud = playback.supportsSeek
     }
 
     fun toggleDictation(currentText: String, consumer: (String) -> Unit) {
@@ -175,6 +187,8 @@ class VoiceController(
 
     fun speak(text: String, messageId: String? = null, title: String? = null) {
         if (text.isBlank()) return
+        streamMessageId = null
+        streamFinishedCallback = null
         readGeneration += 1
         val generation = readGeneration
         isSpeaking = true
@@ -184,12 +198,59 @@ class VoiceController(
         isReadAloudPaused = false
         readAloudPositionMs = 0L
         readAloudDurationMs = 0L
-        status = "Reading aloud…"
+        status = ""
         playback.speak(text) {
             if (generation == readGeneration) {
                 finishReadAloud()
             }
         }
+        syncPlaybackCapabilities()
+    }
+
+    /** Auto-speak session driven by [appendAutoSpeakChunk] / [finishAutoSpeak]. */
+    fun beginAutoSpeak(
+        messageId: String,
+        title: String?,
+        onFinished: (String) -> Unit,
+    ) {
+        readGeneration += 1
+        val generation = readGeneration
+        isSpeaking = true
+        speakingMessageId = messageId
+        readingTitle = title
+        isReadAloudPreparing = playback.isServerBacked
+        isReadAloudPaused = false
+        readAloudPositionMs = 0L
+        readAloudDurationMs = 0L
+        status = ""
+        streamMessageId = messageId
+        streamFinishedCallback = { onFinished(messageId) }
+        playback.beginStream {
+            if (generation == readGeneration) {
+                val callback = streamFinishedCallback
+                streamFinishedCallback = null
+                streamMessageId = null
+                finishReadAloud()
+                callback?.invoke()
+            }
+        }
+        syncPlaybackCapabilities()
+    }
+
+    fun appendAutoSpeakChunk(text: String) {
+        if (!isSpeaking || streamMessageId == null) return
+        playback.appendChunk(text)
+    }
+
+    fun finishAutoSpeak() {
+        if (!isSpeaking || streamMessageId == null) return
+        playback.finishStream()
+    }
+
+    fun updateAutoSpeakTitle(title: String) {
+        if (!isSpeaking || !readingTitle.isNullOrBlank()) return
+        val trimmed = title.trim()
+        if (trimmed.isNotEmpty()) readingTitle = trimmed.take(90)
     }
 
     fun pauseReadAloud() {
@@ -210,9 +271,13 @@ class VoiceController(
     }
 
     fun stopSpeaking() {
+        val callback = streamFinishedCallback
+        streamFinishedCallback = null
+        streamMessageId = null
         readGeneration += 1
         playback.stop()
         finishReadAloud()
+        callback?.invoke()
     }
 
     private fun finishReadAloud() {
@@ -223,6 +288,9 @@ class VoiceController(
         isReadAloudPaused = false
         readAloudPositionMs = 0L
         readAloudDurationMs = 0L
+        isReadAloudServerBacked = false
+        canPauseReadAloud = false
+        canSeekReadAloud = false
         status = ""
     }
 

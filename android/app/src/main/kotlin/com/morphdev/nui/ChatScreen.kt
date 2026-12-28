@@ -16,7 +16,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -38,6 +40,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +55,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.ime
@@ -94,6 +99,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -109,7 +115,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
@@ -118,6 +124,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -148,9 +155,14 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -163,6 +175,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -170,6 +183,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -181,6 +195,8 @@ import com.morphdev.nui.core.connections.BackendKind
 import com.morphdev.nui.core.backends.hermesgateway.HermesGatewayBot
 import com.morphdev.nui.core.backends.hermesgateway.HermesGatewayPendingDecision
 import com.morphdev.nui.core.backends.openwebui.ChatAttachment
+import com.morphdev.nui.core.voice.DictationGesture
+import com.morphdev.nui.core.voice.DictationGestureTarget
 import com.morphdev.nui.core.voice.StandardVoiceAdapter
 import com.morphdev.nui.core.voice.StandardVoiceStatus
 import com.morphdev.nui.ui.DotMatrixScope
@@ -189,6 +205,7 @@ import com.morphdev.nui.ui.NuiContentMaxWidth
 import com.morphdev.nui.ui.LocalNuiToast
 import com.morphdev.nui.ui.NuiFieldBloomSpec
 import com.morphdev.nui.ui.nuiGlass
+import com.morphdev.nui.ui.nuiHoldMorphSizeSpec
 import com.morphdev.nui.ui.nuiMorphSizeSpec
 import com.morphdev.nui.ui.nuiMorphSpec
 import com.morphdev.nui.ui.rememberBounceState
@@ -196,14 +213,16 @@ import com.morphdev.nui.ui.rememberReduceMotion
 import com.morphdev.nui.ui.iosVerticalBounce
 import com.morphdev.nui.ui.NuiHairline
 import com.morphdev.nui.ui.NuiRadius
-import com.morphdev.nui.voice.AndroidSpeechDictation
 import com.morphdev.nui.voice.VoiceController
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import java.io.File
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import com.morphdev.nui.ui.nuiPointer
 import com.morphdev.nui.ui.nuiSwitchColors
 
@@ -258,15 +277,7 @@ fun ChatScreen(model: NuiViewModel) {
         }
     }
 
-    val voice = remember(model.voicePreferences.serverTTSEnabled) {
-        VoiceController(
-            AndroidSpeechDictation(context),
-            model.makeSpeechPlayback(),
-        )
-    }
-    DisposableEffect(Unit) {
-        onDispose { voice.destroy() }
-    }
+    val voice = model.voiceController
 
     var handsFreePending by remember { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(
@@ -663,12 +674,19 @@ private fun ChatBody(
 ) {
     val colors = LocalNuiColors.current
     val density = LocalDensity.current
+    val holdState = remember { DictationHoldState() }
     var composerHeight by remember { mutableIntStateOf(0) }
     var transcriptViewportHeight by remember { mutableIntStateOf(0) }
     var lastAssistantHeight by remember { mutableIntStateOf(0) }
     var anchoredUserMessageId by remember { mutableStateOf<String?>(null) }
     var handledChatScrollSequence by remember { mutableStateOf<Int?>(null) }
     val listState = rememberLazyListState()
+    val chatScope = rememberCoroutineScope()
+    val showScrollToLatest by remember {
+        derivedStateOf {
+            listState.canScrollForward && listState.layoutInfo.totalItemsCount > 0
+        }
+    }
     val cardCount = listOfNotNull(
         model.pendingAskUser,
         model.pendingApproval,
@@ -788,11 +806,16 @@ private fun ChatBody(
                                     isSpeaking = voice.isSpeaking &&
                                         voice.speakingMessageId == message.id,
                                     onRead = {
-                                        voice.toggleSpeak(
-                                            message.content,
-                                            message.id,
-                                            readAloudTitle(message.content),
-                                        )
+                                        val wasActiveForMessage = voice.isSpeaking &&
+                                            voice.speakingMessageId == message.id
+                                        model.stopDictationSpeech()
+                                        if (!wasActiveForMessage || voice.isSpeaking) {
+                                            voice.toggleSpeak(
+                                                message.content,
+                                                message.id,
+                                                readAloudTitle(message.content),
+                                            )
+                                        }
                                     },
                                     onRetry = if (message.id == lastAssistantId) {
                                         { retryPickerOpen = true }
@@ -875,14 +898,6 @@ private fun ChatBody(
                     bottomOffset = composerHeight,
                 )
 
-                if (voice.isSpeaking) {
-                    ReadAloudBanner(
-                        voice = voice,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 4.dp),
-                    )
-                }
             }
         }
 
@@ -941,6 +956,7 @@ private fun ChatBody(
             ChatComposerBar(
                 model = model,
                 voice = voice,
+                holdState = holdState,
                 onAttach = onAttach,
                 onPickPhotos = onPickPhotos,
                 onTakePhoto = onTakePhoto,
@@ -959,6 +975,41 @@ private fun ChatBody(
                     .fillMaxWidth()
                     .onSizeChanged { composerHeight = it.height },
             )
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = NuiContentMaxWidth)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = with(density) { composerHeight.toDp() } + 4.dp),
+        ) {
+            if (voice.isSpeaking) {
+                ReadAloudFloatingControls(
+                    voice = voice,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+            }
+            AnimatedVisibility(
+                visible = showScrollToLatest,
+                enter = fadeIn(tween(durationMillis = 140)) +
+                    scaleIn(tween(durationMillis = 180), initialScale = 0.7f),
+                exit = fadeOut(tween(durationMillis = 110)) +
+                    scaleOut(tween(durationMillis = 150), targetScale = 0.7f),
+                modifier = Modifier.align(Alignment.CenterEnd),
+            ) {
+                ChatScrollToLatestButton(
+                    onClick = {
+                        val count = model.messages.size + cardCount
+                        if (count > 0) {
+                            chatScope.launch {
+                                listState.animateScrollToItem(count - 1)
+                            }
+                        }
+                    },
+                )
+            }
         }
 
         viewingAttachment?.let { (name, fileId) ->
@@ -1069,6 +1120,34 @@ private fun ChatTopBar(
 }
 
 @Composable
+private fun ChatScrollToLatestButton(onClick: () -> Unit) {
+    val colors = LocalNuiColors.current
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .nuiPointer()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Scroll to latest" }
+            .testTag("chat.scrollToLatest"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .nuiGlass(CircleShape, shadowElevation = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = colors.text,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ToolbarCircleButton(
     onClick: () -> Unit,
     icon: ImageVector,
@@ -1093,6 +1172,7 @@ private fun ToolbarCircleButton(
 private fun ChatComposerBar(
     model: NuiViewModel,
     voice: VoiceController,
+    holdState: DictationHoldState,
     onAttach: () -> Unit,
     onPickPhotos: () -> Unit,
     onTakePhoto: () -> Unit,
@@ -1104,7 +1184,10 @@ private fun ChatComposerBar(
     val colors = LocalNuiColors.current
     val context = LocalContext.current
     val toast = LocalNuiToast.current
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val currentOnStartDictation = rememberUpdatedState(onStartDictation)
+    val currentOnSend = rememberUpdatedState(onSend)
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val blankChat = model.activeConversationId == null && model.messages.isEmpty()
@@ -1208,13 +1291,22 @@ private fun ChatComposerBar(
         stringResource(R.string.nui_tools_on_count, model.selectedToolIds.size)
     }
     val reduceMotion = rememberReduceMotion()
+    val holdPressed = holdState.isPressed || holdState.finishing
+    val dictationSurfaceActive = voice.barActive || holdPressed
+    val barMode = voice.barActive && !holdPressed
+    val density = LocalDensity.current.density
+    val holdHint: String? = when (holdState.target) {
+        DictationGestureTarget.SEND -> "Release to send"
+        DictationGestureTarget.SEND_AND_SPEAK -> "Release to send & speak"
+        null -> null
+    }
     val textFieldAlpha by animateFloatAsState(
-        targetValue = if (voice.barActive) 0f else 1f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 120 else 160),
+        targetValue = if (dictationSurfaceActive) 0f else 1f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 80 else if (holdPressed) 80 else 140),
         label = "composerTextAlpha",
     )
     val morph = updateTransition(
-        targetState = voice.barActive,
+        targetState = barMode,
         label = "dictationMorph",
     )
     val controlsAlpha by morph.animateFloat(
@@ -1234,8 +1326,8 @@ private fun ChatComposerBar(
         label = "dictationBarScaleX",
     ) { if (it) 1f else 0.35f }
 
-    LaunchedEffect(voice.barActive) {
-        if (voice.barActive) {
+    LaunchedEffect(voice.barActive, holdState.isPressed) {
+        if (voice.barActive && !holdState.isPressed) {
             focusRequester.requestFocus()
         }
     }
@@ -1265,8 +1357,193 @@ private fun ChatComposerBar(
         model.composerText = joinDictation(model.composerText, spoken)
     }
 
+    fun beginHold(): Boolean {
+        if (holdState.isPressed || holdState.finishing) return false
+        // Do not enter hold mode while the microphone permission dialog is
+        // pending: the system dialog cancels the touch stream, which would
+        // otherwise leave the hold controls stuck on screen. Fall through to
+        // the normal tap/permission path instead.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            currentOnStartDictation.value.invoke()
+            return false
+        }
+        optionsExpanded = false
+        holdState.baseText = model.composerText
+        holdState.resetVisuals()
+        holdState.confirmingTarget = null
+        holdState.dragTranslation = Offset.Zero
+        holdState.finishing = false
+        holdState.suppressMicRelease = false
+        // Flip the hold UI immediately, then stop speech and start the mic on
+        // the next frame so activation never waits behind cleanup work.
+        holdState.isPressed = true
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch {
+            model.interruptDictationSpeechForInput()
+            currentOnStartDictation.value.invoke()
+        }
+        return true
+    }
+
+    fun updateHoldTarget(translation: Offset): DictationGestureTarget? {
+        if (!holdState.isPressed) return null
+        holdState.dragTranslation = translation
+        val target = holdState.targetAt(translation, density)
+        if (target != holdState.target) {
+            holdState.target = target
+            if (target != null) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+        return target
+    }
+
+    fun sendHold(target: DictationGestureTarget?) {
+        if (!holdState.isPressed || holdState.finishing) return
+        holdState.finishing = true
+        holdState.target = null
+        holdState.confirmingTarget = target
+        val baseText = holdState.baseText
+        scope.launch {
+            val spoken = voice.finishDictationBar()
+            if (target != null) {
+                // Let the confirmation pop finish before the buttons fold away.
+                delay(140)
+            }
+            holdState.finishing = false
+            holdState.reset()
+            if (spoken.isNotBlank()) {
+                if (target == DictationGestureTarget.SEND ||
+                    target == DictationGestureTarget.SEND_AND_SPEAK
+                ) {
+                    val joined = joinDictation(baseText, spoken)
+                    if (model.isStreaming) {
+                        model.composerText = joined
+                        toast.show("Reply still streaming")
+                    } else {
+                        model.composerText = ""
+                        voice.stopSpeaking()
+                        focusRequester.requestFocus()
+                        currentOnSend.value.invoke()
+                        model.send(
+                            joined,
+                            // Send & speak is one-off; Send follows the saved setting.
+                            autoSpeakDictationReply = target == DictationGestureTarget.SEND_AND_SPEAK ||
+                                model.autoSpeakDictationReplies,
+                        )
+                    }
+                } else {
+                    model.composerText = joinDictation(baseText, spoken)
+                    focusRequester.requestFocus()
+                }
+            }
+        }
+    }
+
+    fun commitHold(target: DictationGestureTarget) {
+        if (!holdState.isPressed || holdState.finishing) return
+        holdState.suppressMicRelease = true
+        holdState.target = target
+        sendHold(target)
+    }
+
+    fun cancelHold() {
+        if (!holdState.isPressed || holdState.finishing) return
+        holdState.suppressMicRelease = true
+        holdState.finishing = true
+        holdState.target = null
+        holdState.confirmingTarget = null
+        holdState.dragTranslation = Offset.Zero
+        scope.launch {
+            voice.cancelDictationBar()
+            holdState.finishing = false
+            holdState.reset()
+            focusRequester.requestFocus()
+        }
+    }
+
+    val micGestureModifier = Modifier
+        .pointerInput(voice) {
+            awaitEachGesture {
+                var settled = false
+                var started = false
+                try {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val startTime = System.currentTimeMillis()
+                    val downPosition = down.position
+                    var moved = false
+                    started = beginHold()
+                    down.consume()
+                    if (!started) {
+                        // Permission is missing or another hold is still
+                        // finishing; let that flow own the touch.
+                        settled = true
+                        return@awaitEachGesture
+                    }
+                    var releaseTranslation = Offset.Zero
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val translation = change.position - downPosition
+                        if (!change.pressed) {
+                            releaseTranslation = translation
+                            holdState.dragTranslation = translation
+                            change.consume()
+                            break
+                        }
+                        if (hypot(translation.x, translation.y) / density >
+                            DictationGesture.TAP_MAX_MOVEMENT
+                        ) {
+                            moved = true
+                        }
+                        updateHoldTarget(translation)
+                        change.consume()
+                    }
+                    if (holdState.suppressMicRelease) {
+                        holdState.suppressMicRelease = false
+                        settled = true
+                        return@awaitEachGesture
+                    }
+                    if (holdState.finishing) {
+                        settled = true
+                        return@awaitEachGesture
+                    }
+                    val elapsed = System.currentTimeMillis() - startTime
+                    val distance = hypot(releaseTranslation.x, releaseTranslation.y) / density
+                    val finalTarget = updateHoldTarget(releaseTranslation)
+                    val wasTap = !moved &&
+                        distance < DictationGesture.TAP_MAX_MOVEMENT &&
+                        elapsed < DictationGesture.TAP_MAX_DURATION_MILLIS &&
+                        finalTarget == null
+                    if (wasTap) {
+                        holdState.resetVisuals()
+                        holdState.isPressed = false
+                        focusRequester.requestFocus()
+                    } else {
+                        sendHold(finalTarget)
+                    }
+                    settled = true
+                } finally {
+                    if (!settled && started && (holdState.isPressed || holdState.finishing)) {
+                        holdState.suppressMicRelease = false
+                        holdState.finishing = false
+                        holdState.reset()
+                        scope.launch { voice.cancelDictationBar() }
+                    }
+                }
+            }
+        }
+
+    Box(
+        modifier = modifier.onGloballyPositioned {
+            holdState.composerOriginInRoot = it.boundsInRoot().topLeft
+        },
+    ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .padding(top = 6.dp, bottom = 4.dp),
     ) {
@@ -1305,7 +1582,11 @@ private fun ChatComposerBar(
                 .fillMaxWidth()
                 .nuiGlass(composerShape, shadowElevation = 12.dp, opaque = true)
                 .animateContentSize(
-                    animationSpec = nuiMorphSizeSpec(reduceMotion),
+                    animationSpec = if (holdPressed) {
+                        nuiHoldMorphSizeSpec(reduceMotion)
+                    } else {
+                        nuiMorphSizeSpec(reduceMotion)
+                    },
                     alignment = Alignment.BottomCenter,
                 ),
         ) {
@@ -1353,14 +1634,14 @@ private fun ChatComposerBar(
                             }
                             .graphicsLayer {
                                 alpha = textFieldAlpha
-                                translationY = if (voice.barActive && !reduceMotion) {
+                                translationY = if (dictationSurfaceActive && !reduceMotion) {
                                     -8.dp.toPx() * (1f - textFieldAlpha)
                                 } else {
                                     0f
                                 }
                             }
                             .then(
-                                if (voice.barActive) {
+                                if (dictationSurfaceActive) {
                                     Modifier.height(0.dp)
                                 } else {
                                     Modifier
@@ -1382,8 +1663,36 @@ private fun ChatComposerBar(
                     )
                 }
 
+                if (holdPressed) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            if (voice.partialText.isBlank()) "Listening…" else voice.partialText,
+                            fontSize = 15.sp,
+                            color = if (voice.partialText.isBlank()) colors.textFaint else colors.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        holdHint?.let { hint ->
+                            Text(
+                                hint,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.accentText,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    if (!voice.barActive || controlsAlpha > 0.001f) {
+                    if (!barMode || controlsAlpha > 0.001f) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1400,6 +1709,17 @@ private fun ChatComposerBar(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                        if (holdPressed) {
+                            HoldCancelButton(
+                                enabled = !holdState.finishing,
+                                onClick = { cancelHold() },
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            HoldWaveform(
+                                levelSource = { voice.latestLevel },
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
                         Box {
                             ComposerIconButton(
                                 icon = Icons.Rounded.Add,
@@ -1420,6 +1740,31 @@ private fun ChatComposerBar(
                                 expanded = optionsExpanded,
                                 onDismissRequest = { optionsExpanded = false },
                             ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text("Speak dictated replies")
+                                            Text(
+                                                "Starts when the first sentence streams in",
+                                                fontSize = 11.sp,
+                                                color = colors.textMuted,
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = { Icon(Icons.Rounded.VolumeUp, null) },
+                                    trailingIcon = {
+                                        ComposerMenuSwitch(
+                                            checked = model.autoSpeakDictationReplies,
+                                            onCheckedChange = model::setAutoSpeakDictationReplies,
+                                        )
+                                    },
+                                    onClick = {
+                                        model.setAutoSpeakDictationReplies(
+                                            !model.autoSpeakDictationReplies,
+                                        )
+                                    },
+                                )
+                                HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.nui_choose_file)) },
                                     leadingIcon = { Icon(Icons.Rounded.AttachFile, null) },
@@ -1575,18 +1920,55 @@ private fun ChatComposerBar(
                                 )
                             }
                         }
+                        }
 
-                        ComposerIconButton(
-                            icon = Icons.Rounded.Mic,
-                            contentDescription = stringResource(R.string.nui_start_dictation),
-                            onClick = {
-                                focusRequester.requestFocus()
-                                onStartDictation()
-                            },
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .onGloballyPositioned {
+                                    holdState.micCenterInRoot = it.boundsInRoot().center
+                                }
+                                .nuiPointer()
+                                .then(micGestureModifier)
+                                .semantics {
+                                    contentDescription =
+                                        "Start dictation. Hold and release to stop, swipe up to send, or swipe up-left to send and speak."
+                                    role = Role.Button
+                                }
+                                .testTag("chat.dictate"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (holdPressed) {
+                                            colors.accent.copy(alpha = 0.18f)
+                                        } else {
+                                            colors.text.copy(alpha = 0.08f)
+                                        },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Mic,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = colors.text,
+                                )
+                            }
+                        }
 
                         Spacer(Modifier.width(8.dp))
 
+                        if (holdPressed) {
+                            Spacer(Modifier.width(48.dp))
+                        } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                         when {
                             model.isStreaming -> {
                                 if (hasDraft) {
@@ -1641,10 +2023,12 @@ private fun ChatComposerBar(
                                 )
                             }
                         }
+                        }
+                        }
                             }
                         }
                     }
-                    if (voice.barActive || barAlpha > 0.001f) {
+                    if (barMode || barAlpha > 0.001f) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1672,10 +2056,20 @@ private fun ChatComposerBar(
                                     scope.launch {
                                         val spoken = voice.finishDictationBar()
                                         val joined = joinDictation(model.composerText, spoken)
-                                        model.composerText = ""
-                                        focusRequester.requestFocus()
-                                        onSend()
-                                        model.send(joined)
+                                        if (model.isStreaming) {
+                                            model.composerText = joined
+                                            focusRequester.requestFocus()
+                                            toast.show("Reply still streaming")
+                                        } else {
+                                            model.composerText = ""
+                                            voice.stopSpeaking()
+                                            focusRequester.requestFocus()
+                                            onSend()
+                                            model.send(
+                                                joined,
+                                                autoSpeakDictationReply = model.autoSpeakDictationReplies,
+                                            )
+                                        }
                                     }
                                 },
                             )
@@ -1693,6 +2087,17 @@ private fun ChatComposerBar(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
+    }
+
+    val composerOrigin = holdState.composerOriginInRoot
+    val micCenter = holdState.micCenterInRoot
+    if (composerOrigin != null && micCenter != null) {
+        HoldFloatingActions(
+            micCenter = micCenter - composerOrigin,
+            holdState = holdState,
+            onCommit = { target -> commitHold(target) },
+        )
+    }
     }
 
     if (modelPickerOpen) {
@@ -2501,6 +2906,256 @@ private fun ComposerIconButton(
                 contentDescription = null,
                 modifier = Modifier.size(iconSize),
                 tint = tint,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HoldCancelButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalNuiColors.current
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .nuiPointer().clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = "Cancel dictation" }
+            .testTag("dictation.holdCancel"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(colors.text.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = colors.text,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HoldWaveform(
+    levelSource: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalNuiColors.current
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(colors.voiceFieldBackground)
+            .border(0.75.dp, colors.voiceFieldBorder, shape),
+    ) {
+        DotMatrixScope(
+            youLevel = 0f,
+            agentLevel = 0f,
+            useAgentPalette = false,
+            levelSource = levelSource,
+            leadingInset = 10.dp,
+            trailingInset = 10.dp,
+            modifier = Modifier.matchParentSize(),
+        )
+    }
+}
+
+@Composable
+private fun HoldFloatingActions(
+    micCenter: Offset,
+    holdState: DictationHoldState,
+    onCommit: (DictationGestureTarget) -> Unit,
+) {
+    val density = LocalDensity.current
+    val densityValue = density.density
+    val reduceMotion = rememberReduceMotion()
+    val visible = holdState.isPressed &&
+        (!holdState.finishing || holdState.confirmingTarget != null)
+    val fingerDp = Offset(
+        holdState.dragTranslation.x / densityValue,
+        holdState.dragTranslation.y / densityValue,
+    )
+    val buttonPx = with(density) { 48.dp.toPx() }
+
+    listOf(
+        DictationGestureTarget.SEND,
+        DictationGestureTarget.SEND_AND_SPEAK,
+    ).forEach { target ->
+        val isSend = target == DictationGestureTarget.SEND
+        val offset = if (isSend) {
+            Offset(
+                DictationGesture.SEND_TARGET_OFFSET_X,
+                DictationGesture.SEND_TARGET_OFFSET_Y,
+            )
+        } else {
+            Offset(
+                DictationGesture.SEND_AND_SPEAK_TARGET_OFFSET_X,
+                DictationGesture.SEND_AND_SPEAK_TARGET_OFFSET_Y,
+            )
+        }
+        val dx = fingerDp.x - offset.x
+        val dy = fingerDp.y - offset.y
+        val distance = hypot(dx, dy)
+        val proximity = ((96f - distance) / 76f).coerceIn(0f, 1f)
+        val magnet = Offset(
+            dx * 0.16f * proximity * densityValue,
+            dy * 0.16f * proximity * densityValue,
+        )
+        val active = holdState.target == target && !holdState.finishing
+        val confirming = holdState.confirmingTarget == target
+        val centerX = micCenter.x + offset.x * densityValue + magnet.x
+        val centerY = micCenter.y + offset.y * densityValue + magnet.y
+        val delayMillis = if (isSend) 0 else 15
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(
+                animationSpec = tween(durationMillis = if (reduceMotion) 70 else 100, delayMillis = delayMillis),
+            ) + scaleIn(
+                animationSpec = tween(durationMillis = if (reduceMotion) 70 else 130, delayMillis = delayMillis),
+                initialScale = 0.65f,
+            ),
+            exit = fadeOut(tween(durationMillis = if (reduceMotion) 80 else 120)) +
+                scaleOut(
+                    animationSpec = tween(durationMillis = if (reduceMotion) 100 else 160),
+                    targetScale = 0.55f,
+                ),
+            modifier = Modifier.offset {
+                IntOffset(
+                    (centerX - buttonPx / 2f).roundToInt(),
+                    (centerY - buttonPx / 2f).roundToInt(),
+                )
+            },
+        ) {
+            HoldFloatingActionButton(
+                title = if (isSend) "Send" else "Send & speak",
+                icon = if (isSend) Icons.Rounded.ArrowUpward else Icons.Rounded.VolumeUp,
+                primary = isSend,
+                active = active,
+                confirming = confirming,
+                proximity = proximity,
+                enabled = !holdState.finishing,
+                onClick = { onCommit(target) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HoldFloatingActionButton(
+    title: String,
+    icon: ImageVector,
+    primary: Boolean,
+    active: Boolean,
+    confirming: Boolean,
+    proximity: Float,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalNuiColors.current
+    val reduceMotion = rememberReduceMotion()
+    val targetScale = when {
+        confirming -> 1.24f
+        active -> 1.16f
+        else -> 0.92f + 0.10f * proximity
+    }
+    val scale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = if (reduceMotion) {
+            tween(durationMillis = 100)
+        } else {
+            spring(dampingRatio = 0.64f, stiffness = 520f)
+        },
+        label = "holdFloatScale",
+    )
+    val burst = remember { Animatable(0f) }
+    LaunchedEffect(confirming) {
+        if (confirming) {
+            burst.snapTo(0f)
+            burst.animateTo(1f, tween(durationMillis = 340))
+        } else {
+            burst.snapTo(0f)
+        }
+    }
+    val foreground = if (active || confirming) colors.onAccent else colors.accentText
+
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (confirming && !reduceMotion) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        val progress = burst.value
+                        scaleX = 1f + 0.85f * progress
+                        scaleY = 1f + 0.85f * progress
+                        alpha = 1f - progress
+                    }
+                    .border(2.dp, colors.accent, CircleShape),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .nuiGlass(
+                    shape = CircleShape,
+                    accentTint = active || confirming,
+                    shadowElevation = if (active || confirming) 14.dp else 8.dp,
+                )
+                .border(
+                    width = if (active || confirming) 1.75.dp else 0.75.dp,
+                    color = colors.accent.copy(
+                        alpha = if (primary || active || confirming) 0.55f else 0.22f,
+                    ),
+                    shape = CircleShape,
+                )
+                .nuiPointer()
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = title }
+                .testTag(if (primary) "dictation.holdSend" else "dictation.holdSendSpeak"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (confirming) Icons.Rounded.Check else icon,
+                contentDescription = null,
+                modifier = Modifier.size(if (primary) 19.dp else 16.dp),
+                tint = foreground,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .offset(y = 18.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(colors.surface.copy(alpha = 0.92f))
+                .border(0.75.dp, colors.border, RoundedCornerShape(999.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        ) {
+            Text(
+                title,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (active || confirming) colors.text else colors.textMuted,
+                maxLines = 1,
             )
         }
     }

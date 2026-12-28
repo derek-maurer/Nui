@@ -38,11 +38,16 @@ private struct ToolbarVerticalEdgeReader<Content: View>: View {
 @available(iOS 27.1, *)
 private struct DeviceHingeReader<Content: View>: View {
     @Binding var isClosed: Bool
+    @Binding var isDuo: Bool
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         content()
             .onHingeChange { _, context in
+                let hasHinge = context.hinge != nil
+                if isDuo != hasHinge {
+                    isDuo = hasHinge
+                }
                 let closed = context.hinge?.status == .closed
                 if isClosed != closed {
                     isClosed = closed
@@ -77,6 +82,7 @@ struct WorkspaceView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var isHingeClosed = false
+    @State private var isDuoHardware = false
     @State private var drawerOpen = false
     @State private var searchPresented = false
     /// A blank conversation already is a new chat, so the toolbar's New Chat
@@ -90,7 +96,7 @@ struct WorkspaceView: View {
         GeometryReader { geometry in
             #if os(iOS)
             if #available(iOS 27.1, *) {
-                DeviceHingeReader(isClosed: $isHingeClosed) {
+                DeviceHingeReader(isClosed: $isHingeClosed, isDuo: $isDuoHardware) {
                     ToolbarVerticalEdgeReader { edge in
                         workspaceLayout(size: geometry.size, verticalToolbarEdge: edge)
                     }
@@ -99,7 +105,7 @@ struct WorkspaceView: View {
                 workspaceLayout(size: geometry.size, verticalToolbarEdge: nil)
             }
             #else
-            splitWorkspace
+            splitWorkspace()
             #endif
         }
         #if os(iOS)
@@ -202,10 +208,20 @@ struct WorkspaceView: View {
         size: CGSize,
         verticalToolbarEdge: HorizontalEdge?
     ) -> some View {
+        let isDuo = isDuoHardware
+            || verticalToolbarEdge != nil
+            || isDuoInnerDisplay(size: size)
+        // Only the Duo's vertical toolbar tray gets native playback items.
+        // Inner portrait keeps horizontal bars, so it uses the floating
+        // controls like a slab phone.
+        let usesReadAloudToolbar = isDuo && verticalToolbarEdge != nil
         if usesPhoneLayout(size: size) {
-            phoneWorkspace(verticalToolbarEdge: verticalToolbarEdge)
+            phoneWorkspace(
+                verticalToolbarEdge: verticalToolbarEdge,
+                usesReadAloudToolbar: usesReadAloudToolbar
+            )
         } else {
-            splitWorkspace
+            splitWorkspace(showsReadAloudToolbar: usesReadAloudToolbar)
         }
     }
 
@@ -262,7 +278,8 @@ struct WorkspaceView: View {
     /// Phone layout: the chat is the root screen, and the conversation list is a
     /// ChatGPT-style drawer opened from the hamburger (or a right swipe).
     private func phoneWorkspace(
-        verticalToolbarEdge: HorizontalEdge?
+        verticalToolbarEdge: HorizontalEdge?,
+        usesReadAloudToolbar: Bool
     ) -> some View {
         GeometryReader { geometry in
             let drawerWidth = min(max(geometry.size.width * 0.84, 280), 380)
@@ -277,7 +294,10 @@ struct WorkspaceView: View {
 
             ZStack(alignment: .leading) {
                 NavigationStack {
-                    detailContent(customHeader: !usesNativeToolbar)
+                    detailContent(
+                        customHeader: !usesNativeToolbar,
+                        showsFloatingReadAloud: !usesReadAloudToolbar
+                    )
                     .toolbar(
                         usesNativeToolbar ? .visible : .hidden,
                         for: .navigationBar
@@ -298,6 +318,9 @@ struct WorkspaceView: View {
                                 ToolbarItem(placement: .topBarTrailing) {
                                     newChatToolbarButton
                                 }
+                            }
+                            if usesReadAloudToolbar {
+                                readAloudToolbarContent
                             }
                         }
                     }
@@ -440,7 +463,7 @@ struct WorkspaceView: View {
     }
     #endif
 
-    private var splitWorkspace: some View {
+    private func splitWorkspace(showsReadAloudToolbar: Bool = false) -> some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             #if os(macOS)
             MacConversationSidebar(
@@ -499,7 +522,7 @@ struct WorkspaceView: View {
                 }
                 .toolbar(removing: .sidebarToggle)
             #else
-            detailContent()
+            detailContent(showsFloatingReadAloud: !showsReadAloudToolbar)
                 .toolbar {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         if !isBlankConversation {
@@ -524,6 +547,9 @@ struct WorkspaceView: View {
                                 Label("Settings", systemImage: "gearshape")
                             }
                         }
+                    }
+                    if showsReadAloudToolbar {
+                        readAloudToolbarContent
                     }
                 }
             #endif
@@ -616,10 +642,14 @@ struct WorkspaceView: View {
     }
     #endif
 
-    private func detailContent(customHeader: Bool = false) -> some View {
+    private func detailContent(
+        customHeader: Bool = false,
+        showsFloatingReadAloud: Bool = true
+    ) -> some View {
         #if os(iOS)
         ChatDetailView(
             showsCustomChatHeader: customHeader,
+            showsFloatingReadAloud: showsFloatingReadAloud,
             onOpenDrawer: customHeader ? { openDrawer() } : nil,
             onShowGatewayDecisions: customHeader ? { gatewayDecisionsPresented = true } : nil
         )
@@ -627,6 +657,40 @@ struct WorkspaceView: View {
         ChatDetailView()
         #endif
     }
+
+    #if os(iOS)
+    /// On iPhone Duo the system moves toolbar items into its vertical tray.
+    /// `.bottomBar` lands in the lower section of that tray, so playback
+    /// controls sit beside the system actions instead of over the chat.
+    @ToolbarContentBuilder
+    private var readAloudToolbarContent: some ToolbarContent {
+        if model.readAloud.isActive {
+            ToolbarItem(placement: .bottomBar) {
+                Button {
+                    if model.readAloud.isPaused {
+                        model.readAloud.resume()
+                    } else {
+                        model.readAloud.pause()
+                    }
+                } label: {
+                    Label(
+                        model.readAloud.isPaused ? "Resume reading" : "Pause reading",
+                        systemImage: model.readAloud.isPaused ? "play.fill" : "pause.fill"
+                    )
+                }
+                .accessibilityIdentifier("readAloud.pause")
+            }
+            ToolbarItem(placement: .bottomBar) {
+                Button {
+                    model.readAloud.stop()
+                } label: {
+                    Label("Stop reading", systemImage: "xmark")
+                }
+                .accessibilityIdentifier("readAloud.stop")
+            }
+        }
+    }
+    #endif
 }
 
 private struct ChatDetailView: View {
@@ -657,6 +721,7 @@ private struct ChatDetailView: View {
     #endif
     @State private var transcriptFrame: CGRect = .zero
     var showsCustomChatHeader: Bool = false
+    var showsFloatingReadAloud: Bool = true
     var onOpenDrawer: (() -> Void)?
     var onShowGatewayDecisions: (() -> Void)?
 
@@ -740,6 +805,7 @@ private struct ChatDetailView: View {
                 .frame(maxWidth: contentMaxWidth)
                 .frame(maxWidth: .infinity)
         }
+        .coordinateSpace(name: DictationCoordinateSpace.name)
         #if os(iOS)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onReceive(
@@ -755,14 +821,9 @@ private struct ChatDetailView: View {
                 if showsCustomChatHeader {
                     customChatHeader
                 }
-                if model.readAloud.isActive {
-                    ReadAloudBanner(speaker: model.readAloud)
-                        .padding(.horizontal, 16)
-                        .padding(.top, showsCustomChatHeader ? 8 : 4)
-                }
                 RealtimeMinimizedPill()
                     .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    .padding(.top, showsCustomChatHeader ? 8 : 4)
             }
         }
         .overlay {
@@ -1163,6 +1224,25 @@ private struct ChatDetailView: View {
             .padding(.trailing, 5)
             .offset(y: -(44 + 6))
         }
+        .overlay(alignment: .topLeading) {
+            if showsFloatingReadAloud, model.readAloud.isActive {
+                ReadAloudFloatingControls(speaker: model.readAloud)
+                    .padding(.leading, 5)
+                    .offset(y: -(44 + 6))
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .scale(scale: 0.72, anchor: .bottomLeading)
+                                .combined(with: .opacity)
+                    )
+            }
+        }
+        .animation(
+            reduceMotion
+                ? .easeOut(duration: 0.12)
+                : .spring(response: 0.26, dampingFraction: 0.82),
+            value: model.readAloud.isActive
+        )
     }
 
     private var showsJumpToLatestControl: Bool {

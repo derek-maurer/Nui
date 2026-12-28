@@ -109,7 +109,7 @@ instructions below.
   and Keychain items under the service `com.morphdev.nui.native-secrets` (or the
   Android app's private storage). These identities are stable across app
   replacements and updates; existing builds migrate preferences and Keychain
-  items from the legacy `com.morphdev.OpenNativeUI` identity.
+  items from the legacy standard defaults domain into these fixed identities.
 - Apple apps allow local networking through App Transport Security for
   self-hosted servers; remote requests use HTTPS by default.
 - Android permits cleartext HTTP in
@@ -133,9 +133,9 @@ open apple/Nui.xcworkspace
 
 Set your Apple Developer team in **Signing & Capabilities** before running on a
 device. The project ships without a team identifier. The checked-in bundle
-identifiers are `com.morphdev.nui` (and its extension/test suffixes) with the
-App Group `group.com.morphdev.nui`; if your team cannot use them, change the
-identifiers in `project.yml` and regenerate the project.
+identifiers are `com.morphdev.OpenNativeUI` (and its extension/test suffixes)
+with the App Group `group.com.morphdev.OpenNativeUI`; if your team cannot use
+them, change the identifiers in `project.yml` and regenerate the project.
 
 For local macOS builds, sign with a stable Apple Development team (or pass
 `DEVELOPMENT_TEAM=<TEAM_ID>` to `xcodebuild`) instead of relying on ad-hoc

@@ -20,6 +20,7 @@ class VoicePreferencesStore(context: Context) {
             speed = prefs.getFloat(KEY_SPEED, 1f).toDouble(),
             language = prefs.getString(KEY_LANGUAGE, null),
             serverTTSEnabled = prefs.getBoolean(KEY_SERVER_TTS, false),
+            autoSpeakDictationReplies = prefs.getBoolean(KEY_AUTO_SPEAK, false),
         ).normalized()
     }
 
@@ -33,6 +34,7 @@ class VoicePreferencesStore(context: Context) {
             .putFloat(KEY_SPEED, value.speed.toFloat())
             .putString(KEY_LANGUAGE, value.language)
             .putBoolean(KEY_SERVER_TTS, value.serverTTSEnabled)
+            .putBoolean(KEY_AUTO_SPEAK, value.autoSpeakDictationReplies)
             .apply()
     }
 
@@ -44,5 +46,6 @@ class VoicePreferencesStore(context: Context) {
         const val KEY_SPEED = "speed"
         const val KEY_LANGUAGE = "language"
         const val KEY_SERVER_TTS = "server_tts"
+        const val KEY_AUTO_SPEAK = "auto_speak_dictation"
     }
 }

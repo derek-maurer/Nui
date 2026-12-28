@@ -62,6 +62,12 @@ enum NuiMotion {
         reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.42, dampingFraction: 0.82)
     }
 
+    /// Press-and-hold dictation should engage immediately; use a snappier
+    /// spring than the slower composer mode morph.
+    static func composerHold(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeOut(duration: 0.08) : .spring(response: 0.14, dampingFraction: 0.88)
+    }
+
     /// The dot field's horizontal bloom when the voice dock opens.
     static let voiceFieldBloom = Animation.spring(response: 0.42, dampingFraction: 0.8)
 

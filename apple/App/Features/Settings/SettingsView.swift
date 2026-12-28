@@ -22,6 +22,7 @@ struct SettingsView: View {
     @AppStorage(StandardVoicePreferences.StorageKey.serverVoice, store: NuiPreferences.defaults) private var serverVoice = ""
     @AppStorage(StandardVoicePreferences.StorageKey.speed, store: NuiPreferences.defaults) private var voiceSpeed = 1.0
     @AppStorage(StandardVoicePreferences.StorageKey.serverTTS, store: NuiPreferences.defaults) private var serverTTS = false
+    @AppStorage(StandardVoicePreferences.StorageKey.autoSpeakDictation, store: NuiPreferences.defaults) private var autoSpeakDictation = false
     @AppStorage(NuiChatTextScale.storageKey, store: NuiPreferences.defaults) private var chatTextScale = NuiChatTextScale.defaultValue
     @AppStorage("nui.chimeOnComplete", store: NuiPreferences.defaults) private var chimeOnComplete = true
     @AppStorage("nui.voiceModeChime", store: NuiPreferences.defaults) private var voiceModeChime = true
@@ -139,6 +140,16 @@ struct SettingsView: View {
 
                     if model.profile?.kind == .openWebUI {
                         NuiSettingsCard("Voice") {
+                            NuiSettingsRow {
+                                Toggle("Speak dictated replies", isOn: $autoSpeakDictation)
+                                    .accessibilityIdentifier("settings.autoSpeakDictation")
+                            }
+                            Text("Dictation replies start speaking as the first sentence streams in.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                            NuiSettingsDivider()
                             NuiSettingsRow {
                                 HStack {
                                     Text("Recognition")
@@ -266,6 +277,18 @@ struct SettingsView: View {
                         .task(id: serverTTS) {
                             guard serverTTS, serverVoices.isEmpty else { return }
                             await loadServerVoices()
+                        }
+                    } else {
+                        NuiSettingsCard("Dictation") {
+                            NuiSettingsRow {
+                                Toggle("Speak dictated replies", isOn: $autoSpeakDictation)
+                                    .accessibilityIdentifier("settings.autoSpeakDictation")
+                            }
+                            Text("Dictation replies start speaking as the first sentence streams in.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
                         }
                     }
 

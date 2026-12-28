@@ -32,6 +32,9 @@ public struct StandardVoicePreferences: Sendable, Equatable {
     public var speed: Double
     public var language: String?
     public var serverTTSEnabled: Bool
+    /// Dictation-only streaming reply speech. Off by default; toggled in
+    /// Settings → Voice and the composer + menu, or enabled by the ↖ swipe.
+    public var autoSpeakDictationReplies: Bool
 
     public init(
         adapter: StandardVoiceAdapter = .auto,
@@ -40,7 +43,8 @@ public struct StandardVoicePreferences: Sendable, Equatable {
         serverVoiceID: String? = nil,
         speed: Double = Self.defaultSpeed,
         language: String? = nil,
-        serverTTSEnabled: Bool = false
+        serverTTSEnabled: Bool = false,
+        autoSpeakDictationReplies: Bool = false
     ) {
         self.adapter = adapter
         self.silenceHoldMilliseconds = silenceHoldMilliseconds
@@ -49,6 +53,7 @@ public struct StandardVoicePreferences: Sendable, Equatable {
         self.speed = speed
         self.language = language
         self.serverTTSEnabled = serverTTSEnabled
+        self.autoSpeakDictationReplies = autoSpeakDictationReplies
     }
 
     public func normalized() -> StandardVoicePreferences {
@@ -376,6 +381,7 @@ public extension StandardVoicePreferences {
         public static let speed = "nui.voice.speed"
         public static let language = "nui.voice.language"
         public static let serverTTS = "nui.voice.serverTTSEnabled"
+        public static let autoSpeakDictation = "nui.voice.autoSpeakDictation"
     }
 
     static func load(defaults: UserDefaults = .standard) -> StandardVoicePreferences {
@@ -394,7 +400,8 @@ public extension StandardVoicePreferences {
             serverVoiceID: defaults.string(forKey: StorageKey.serverVoice),
             speed: speed,
             language: defaults.string(forKey: StorageKey.language),
-            serverTTSEnabled: defaults.bool(forKey: StorageKey.serverTTS)
+            serverTTSEnabled: defaults.bool(forKey: StorageKey.serverTTS),
+            autoSpeakDictationReplies: defaults.bool(forKey: StorageKey.autoSpeakDictation)
         ).normalized()
     }
 
@@ -407,5 +414,6 @@ public extension StandardVoicePreferences {
         defaults.set(value.speed, forKey: StorageKey.speed)
         defaults.set(value.language, forKey: StorageKey.language)
         defaults.set(value.serverTTSEnabled, forKey: StorageKey.serverTTS)
+        defaults.set(value.autoSpeakDictationReplies, forKey: StorageKey.autoSpeakDictation)
     }
 }

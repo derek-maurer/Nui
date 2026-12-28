@@ -34,6 +34,18 @@ fun nuiMorphSizeSpec(reduceMotion: Boolean): FiniteAnimationSpec<IntSize> =
         )
     }
 
+/** Faster composer morph for press-and-hold dictation activation. */
+fun nuiHoldMorphSizeSpec(reduceMotion: Boolean): FiniteAnimationSpec<IntSize> =
+    if (reduceMotion) {
+        tween(durationMillis = 100)
+    } else {
+        spring(
+            dampingRatio = 0.90f,
+            stiffness = 900f,
+            visibilityThreshold = IntSize(1, 1),
+        )
+    }
+
 val NuiFieldBloomSpec: FiniteAnimationSpec<Float> = spring(
     dampingRatio = 0.80f,
     stiffness = 220f,

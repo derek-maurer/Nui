@@ -26,6 +26,8 @@ data class StandardVoicePreferences(
     val speed: Double = 1.0,
     val language: String? = null,
     val serverTTSEnabled: Boolean = false,
+    /** Dictation-only streaming reply speech. Off by default. */
+    val autoSpeakDictationReplies: Boolean = false,
 ) {
     fun normalized(): StandardVoicePreferences = copy(
         silenceHoldMilliseconds = silenceHoldMilliseconds.coerceIn(600, 3_000),

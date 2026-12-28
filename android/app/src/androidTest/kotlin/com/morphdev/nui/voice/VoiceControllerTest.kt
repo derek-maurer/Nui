@@ -57,6 +57,31 @@ class VoiceControllerTest {
         assertTrue(playback.stopped)
     }
 
+    @Test
+    fun autoSpeakStreamsThroughSamePlayerAndStops() {
+        val playback = FakePlayback()
+        val controller = VoiceController(FakeDictation(), playback)
+        var finished: String? = null
+        controller.beginAutoSpeak("m1", null) { finished = it }
+        assertTrue(controller.isSpeaking)
+        assertEquals("m1", controller.speakingMessageId)
+        controller.appendAutoSpeakChunk("Hello.")
+        controller.updateAutoSpeakTitle("Hello.")
+        assertEquals(listOf("Hello."), playback.streamChunks)
+        assertEquals("Hello.", controller.readingTitle)
+        controller.finishAutoSpeak()
+        assertTrue(playback.streamFinished)
+        playback.complete()
+        assertFalse(controller.isSpeaking)
+        assertEquals("m1", finished)
+
+        controller.beginAutoSpeak("m2", null) { finished = it }
+        controller.stopSpeaking()
+        assertFalse(controller.isSpeaking)
+        assertEquals("m2", finished)
+        assertTrue(playback.stopped)
+    }
+
     private class FakeDictation : SpeechDictation {
         var available = true
         private var partial: ((String) -> Unit)? = null
@@ -87,11 +112,27 @@ class VoiceControllerTest {
     private class FakePlayback : SpeechPlayback {
         var lastText: String? = null
         var stopped = false
+        val streamChunks = mutableListOf<String>()
+        var streamFinished = false
         private var onDone: (() -> Unit)? = null
 
         override fun speak(text: String, onDone: () -> Unit) {
             lastText = text
             this.onDone = onDone
+        }
+
+        override fun beginStream(onDone: () -> Unit) {
+            streamChunks.clear()
+            streamFinished = false
+            this.onDone = onDone
+        }
+
+        override fun appendChunk(text: String) {
+            streamChunks.add(text)
+        }
+
+        override fun finishStream() {
+            streamFinished = true
         }
 
         override fun stop() {

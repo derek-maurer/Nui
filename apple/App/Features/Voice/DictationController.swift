@@ -92,8 +92,9 @@ final class DictationController {
         }
     }
 
-    func finish() async {
-        guard let session else { return }
+    @discardableResult
+    func finish() async -> String? {
+        guard let session else { return nil }
         state = .transcribing
         do {
             let text = try await session.stop()
@@ -102,9 +103,12 @@ final class DictationController {
             liveText = ""
             level = 0
             levelHistory = []
+            DictationLevels.shared.set(0)
             onFinish?(text)
+            return text
         } catch {
             fail(Self.message(for: error))
+            return nil
         }
     }
 
@@ -152,7 +156,8 @@ final class DictationController {
                 onFailure: onFailure
             )
         }
-
+        #endif
+        #if targetEnvironment(simulator)
         // The simulator has no on-device speech assets; fall back to the
         // server-backed recognizer so real dictation works there too.
         return LegacyDictationSession(
@@ -201,7 +206,8 @@ enum DictationError: Error {
 /// `dispatch_assert_queue`, so these stay nonisolated.
 nonisolated enum SpeechPermissions {
     static func requestSpeech() async -> Bool {
-        await withCheckedContinuation { continuation in
+        if SFSpeechRecognizer.authorizationStatus() == .authorized { return true }
+        return await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { status in
                 continuation.resume(returning: status == .authorized)
             }
@@ -210,8 +216,10 @@ nonisolated enum SpeechPermissions {
 
     static func requestMicrophone() async -> Bool {
         #if os(iOS)
+        if AVAudioApplication.shared.recordPermission == .granted { return true }
         return await AVAudioApplication.requestRecordPermission()
         #else
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { return true }
         return await AVCaptureDevice.requestAccess(for: .audio)
         #endif
     }
@@ -617,8 +625,10 @@ private final class AppleDictationSession: DictationSession {
 
     static func requestMicrophone() async -> Bool {
         #if os(iOS)
+        if AVAudioApplication.shared.recordPermission == .granted { return true }
         return await AVAudioApplication.requestRecordPermission()
         #else
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { return true }
         return await AVCaptureDevice.requestAccess(for: .audio)
         #endif
     }
@@ -788,6 +798,7 @@ private final class LegacyDictationSession: DictationSession {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var transcript = ""
+    private var recognitionFinished = false
     private var lastLevelReport = Date.distantPast
 
     init(
@@ -810,6 +821,8 @@ private final class LegacyDictationSession: DictationSession {
         try session.setActive(true, options: .notifyOthersOnDeactivation)
         #endif
 
+        transcript = ""
+        recognitionFinished = false
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         #if targetEnvironment(simulator)
@@ -840,6 +853,12 @@ private final class LegacyDictationSession: DictationSession {
                 if let result {
                     self.transcript = result.bestTranscription.formattedString
                     self.onPartial(self.transcript)
+                    if result.isFinal {
+                        self.recognitionFinished = true
+                    }
+                }
+                if error != nil {
+                    self.recognitionFinished = true
                 }
                 if let error, self.transcript.isEmpty {
                     #if targetEnvironment(simulator)
@@ -862,6 +881,12 @@ private final class LegacyDictationSession: DictationSession {
             engine.inputNode.removeTap(onBus: 0)
         }
         request?.endAudio()
+        // Give the recognizer a brief moment to deliver its final transcript
+        // so release-to-send never drops the last words.
+        let deadline = Date().addingTimeInterval(0.8)
+        while !recognitionFinished, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
         task?.cancel()
         request = nil
         task = nil
@@ -881,6 +906,7 @@ private final class LegacyDictationSession: DictationSession {
         request = nil
         task = nil
         transcript = ""
+        recognitionFinished = true
         deactivate()
         DictationLevels.shared.set(0)
     }

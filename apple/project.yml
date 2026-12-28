@@ -66,7 +66,7 @@ targets:
       path: App/Nui.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.morphdev.nui
+          - group.com.morphdev.OpenNativeUI
     dependencies:
       - package: NuiCore
       - target: NuiShareExtension
@@ -77,7 +77,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI
         PRODUCT_NAME: Nui
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
@@ -100,7 +100,7 @@ targets:
       path: ShareExtension/ShareExtension.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.morphdev.nui
+          - group.com.morphdev.OpenNativeUI
     info:
       path: ShareExtension/Info.plist
       properties:
@@ -119,7 +119,7 @@ targets:
               NSExtensionActivationSupportsFileWithMaxCount: 10
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.ShareExtension
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.ShareExtension
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
 
@@ -134,7 +134,7 @@ targets:
       path: Widgets/NuiWidgets.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.morphdev.nui
+          - group.com.morphdev.OpenNativeUI
     info:
       path: Widgets/Info.plist
       properties:
@@ -145,7 +145,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.Widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.Widgets
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
 
@@ -172,7 +172,7 @@ targets:
         CFBundleVersion: "33"
         ITSAppUsesNonExemptEncryption: false
         WKApplication: true
-        WKCompanionAppBundleIdentifier: com.morphdev.nui
+        WKCompanionAppBundleIdentifier: com.morphdev.OpenNativeUI
         NSMicrophoneUsageDescription: Nui uses the microphone for push-to-talk dictation and voice calls.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -182,7 +182,7 @@ targets:
       - package: NuiCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.watchkitapp
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.watchkitapp
         PRODUCT_NAME: Nui
         TARGETED_DEVICE_FAMILY: "4"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -199,7 +199,7 @@ targets:
       - target: Nui-iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.UITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.UITests
         TEST_TARGET_NAME: Nui-iOS
         GENERATE_INFOPLIST_FILE: YES
 
@@ -213,7 +213,7 @@ targets:
       - target: Nui-macOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui.MacUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI.MacUITests
         TEST_TARGET_NAME: Nui-macOS
         GENERATE_INFOPLIST_FILE: YES
 
@@ -231,7 +231,7 @@ targets:
         com.apple.security.device.audio-input: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.nui
+        PRODUCT_BUNDLE_IDENTIFIER: com.morphdev.OpenNativeUI
         PRODUCT_NAME: Nui
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

@@ -313,12 +313,24 @@ final class AppModel {
     @ObservationIgnored private let handsFreeTranscriber = SpeechTranscriber()
     @ObservationIgnored private let handsFreeSpeaker = ReadAloudSpeaker()
     @ObservationIgnored let readAloud = ReadAloudSpeaker(enableRemoteCommands: true)
+    @ObservationIgnored private var dictationSpeechTurn: DictationSpeechTurn?
     @ObservationIgnored private var voiceLoop: StandardVoiceLoop?
     @ObservationIgnored private var voiceLoopAdapter: StandardVoiceAdapter?
     @ObservationIgnored private var voiceDispatchInProgress = false
 
+    private struct DictationSpeechTurn {
+        let messageID: String
+        var pipeline = StreamingSpeechPipeline()
+        var hasStartedSpeaking = false
+        var pipelineFinished = false
+    }
+
     init(vault: CredentialVault? = nil) {
         self.vault = vault ?? CredentialVault(store: NuiPreferences.makeKeychainStore())
+        readAloud.onFinished = { [weak self] messageID in
+            self?.handleReadAloudFinished(messageID)
+        }
+        VoiceDiagnostics.log("AppModel init dictation-speech diagnostics active")
     }
 
     private func currentScope() -> AccountScope? {
@@ -1114,6 +1126,130 @@ final class AppModel {
         StandardVoicePreferences.load(defaults: NuiPreferences.defaults)
     }
 
+    /// Stops dictation auto-speak, if it owns the active read-aloud session.
+    func stopDictationSpeech() {
+        guard let turn = dictationSpeechTurn else { return }
+        dictationSpeechTurn = nil
+        if readAloud.activeID == turn.messageID {
+            readAloud.stop()
+        }
+    }
+
+    /// Barge-in from the composer mic: stop dictation speech (and any still
+    /// streaming assistant turn) before the mic starts capturing.
+    func interruptDictationSpeechForInput() {
+        guard dictationSpeechTurn != nil else { return }
+        stopDictationSpeech()
+        if isStreaming {
+            stopStreaming()
+        }
+    }
+
+    private func beginDictationSpeech(for messageID: String) {
+        stopDictationSpeech()
+        dictationSpeechTurn = DictationSpeechTurn(messageID: messageID)
+        let preferences = voicePreferences
+        let server = makeServerAudioClient()
+        VoiceDiagnostics.log(
+            "AppModel begin serverTTS=\(preferences.serverTTSEnabled) serverClient=\(server != nil) openWebUIClient=\(client != nil) voice=\(preferences.serverVoiceID ?? "nil") speed=\(preferences.speed)"
+        )
+        readAloud.beginStream(
+            id: messageID,
+            title: nil,
+            server: server,
+            voice: preferences.serverVoiceID,
+            speed: preferences.speed
+        )
+    }
+
+    private func feedDictationSpeech(_ delta: String, messageID: String) {
+        guard var turn = dictationSpeechTurn,
+              turn.messageID == messageID,
+              !turn.pipelineFinished
+        else { return }
+        let chunks = turn.pipeline.append(delta)
+        dictationSpeechTurn = turn
+        enqueueDictationSpeech(chunks, messageID: messageID)
+    }
+
+    private func replaceDictationSpeech(_ fullText: String, messageID: String) {
+        guard var turn = dictationSpeechTurn,
+              turn.messageID == messageID,
+              !turn.pipelineFinished
+        else { return }
+        let chunks = turn.pipeline.replace(fullText)
+        dictationSpeechTurn = turn
+        enqueueDictationSpeech(chunks, messageID: messageID)
+    }
+
+    private func enqueueDictationSpeech(_ chunks: [String], messageID: String) {
+        guard !chunks.isEmpty,
+              var turn = dictationSpeechTurn,
+              turn.messageID == messageID
+        else { return }
+        if !turn.hasStartedSpeaking {
+            turn.hasStartedSpeaking = true
+            dictationSpeechTurn = turn
+            if let first = chunks.first {
+                readAloud.setTitleIfNeeded(first)
+            }
+        }
+        for chunk in chunks {
+            readAloud.enqueue(chunk)
+        }
+    }
+
+    private func finishDictationSpeech(for messageID: String) {
+        guard var turn = dictationSpeechTurn,
+              turn.messageID == messageID,
+              !turn.pipelineFinished
+        else { return }
+        let chunks = turn.pipeline.finish()
+        turn.pipelineFinished = true
+        let started = turn.hasStartedSpeaking || !chunks.isEmpty
+        turn.hasStartedSpeaking = started
+        dictationSpeechTurn = turn
+        enqueueDictationSpeech(chunks, messageID: messageID)
+        if started {
+            readAloud.finishStream()
+        } else {
+            dictationSpeechTurn = nil
+            if readAloud.activeID == messageID {
+                readAloud.stop()
+            }
+        }
+    }
+
+    private func handleReadAloudFinished(_ messageID: String?) {
+        guard let messageID,
+              let turn = dictationSpeechTurn,
+              turn.messageID == messageID
+        else { return }
+        dictationSpeechTurn = nil
+    }
+
+    private func applyAssistantDelta(
+        _ delta: String,
+        to assistantID: String,
+        in messages: inout [ChatMessage]
+    ) {
+        if let index = messages.firstIndex(where: { $0.id == assistantID }) {
+            messages[index].content += delta
+        }
+        feedDictationSpeech(delta, messageID: assistantID)
+    }
+
+    private func replaceAssistantContent(
+        _ content: String,
+        to assistantID: String,
+        in messages: inout [ChatMessage]
+    ) {
+        if let index = messages.firstIndex(where: { $0.id == assistantID }) {
+            messages[index].content = content
+        }
+        replaceDictationSpeech(content, messageID: assistantID)
+    }
+
     private(set) var voiceLoopStatus: StandardVoiceLoop.Status = .off
     private(set) var migrationSummary: String?
     private(set) var gatewayDecisions: [HermesGatewayPendingDecision] = []
@@ -1212,6 +1348,7 @@ final class AppModel {
         #if DEBUG
         print("[NuiVoice] startVoiceSession realtimeAvailable=\(canStartRealtimeCall)")
         #endif
+        stopDictationSpeech()
         readAloud.stop()
         if canStartRealtimeCall {
             startRealtimeCall()
@@ -2210,6 +2347,16 @@ final class AppModel {
     /// Plays a chat reply aloud. Other voice modes share the audio session, so
     /// they are closed first.
     func toggleReadAloud(_ text: String, title: String?, id: String) {
+        // Auto-speak shares the player: tapping the message's read button
+        // while its reply is streaming aloud should stop it, not restart it.
+        let wasActiveForMessage = readAloud.isActive && readAloud.activeID == id
+        stopDictationSpeech()
+        if wasActiveForMessage {
+            if readAloud.isActive, readAloud.activeID == id {
+                readAloud.stop()
+            }
+            return
+        }
         if realtimeController != nil {
             closeRealtimeCall()
         }
@@ -2222,8 +2369,7 @@ final class AppModel {
             voice: voicePreferences.serverVoiceID,
             speed: voicePreferences.speed,
             title: title,
-            id: id,
-            singleRequest: true
+            id: id
         )
     }
 
@@ -2309,6 +2455,7 @@ final class AppModel {
                 "nui.deviceTtsPitch",
                 "nui.deviceTtsVolume",
                 "nui.deviceTtsVoice",
+                StandardVoicePreferences.StorageKey.autoSpeakDictation,
             ] {
                 NuiPreferences.defaults.removeObject(forKey: key)
             }
@@ -3103,6 +3250,7 @@ final class AppModel {
 
     func openConversation(_ conversation: ConversationSummary) async {
         self.chatScrollRequest = nil
+        stopDictationSpeech()
         if directClient != nil {
             sendTask?.cancel()
             sendTask = nil
@@ -3782,6 +3930,7 @@ final class AppModel {
 
     func startNewChat() {
         stopHandsFreeVoice()
+        stopDictationSpeech()
         closeRealtimeCall()
         sendTask?.cancel()
         sendTask = nil
@@ -3816,7 +3965,10 @@ final class AppModel {
         pendingAttachments.removeAll { $0.id == id }
     }
 
-    func sendMessage(sourceFrame: CGRect? = nil) {
+    func sendMessage(
+        sourceFrame: CGRect? = nil,
+        autoSpeakDictationReply: Bool = false
+    ) {
         if !voiceDispatchInProgress {
             stopHandsFreeVoice()
         }
@@ -3889,6 +4041,11 @@ final class AppModel {
             sentAt: Date()
         )
         isStreaming = true
+        stopDictationSpeech()
+        if autoSpeakDictationReply {
+            readAloud.stop()
+            beginDictationSpeech(for: assistantID)
+        }
         let accountID = account?.id
         if let directClient {
             let conversationID = chat?.conversationID
@@ -3948,6 +4105,7 @@ final class AppModel {
     }
 
     func stopStreaming() {
+        stopDictationSpeech()
         resolveMCPConsent(approve: false)
         let api = client
         let chatID = activeConversationID
@@ -4200,6 +4358,7 @@ final class AppModel {
         epoch: Int,
         reasoningEffort: String?
     ) async {
+        defer { finishDictationSpeech(for: assistantID) }
         var workingMessages = initialMessages
         var terminalError: String?
         var cancelled = false
@@ -4251,15 +4410,14 @@ final class AppModel {
                     try Task.checkCancellation()
                     switch event {
                     case .text(let delta):
-                        if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
-                            workingMessages[index].content += delta
-                        }
+                        applyAssistantDelta(delta, to: assistantID, in: &workingMessages)
                     case .reasoning(let delta):
                         if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
                             workingMessages[index].reasoning =
                                 (workingMessages[index].reasoning ?? "") + delta
                         }
                     case .awaitingApproval:
+                        stopDictationSpeech()
                         recordStatus(
                             "Waiting for tool approval",
                             action: "tool",
@@ -4339,9 +4497,7 @@ final class AppModel {
                     try Task.checkCancellation()
                     switch event {
                     case .text(let delta):
-                        if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
-                            workingMessages[index].content += delta
-                        }
+                        applyAssistantDelta(delta, to: assistantID, in: &workingMessages)
                     case .reasoning(let delta):
                         if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
                             workingMessages[index].reasoning =
@@ -4445,6 +4601,7 @@ final class AppModel {
         folderID: String?,
         params: JSONObject
     ) async {
+        defer { finishDictationSpeech(for: assistantID) }
         var workingMessages = initialMessages
         var preparedAttachments = attachments
         var terminalError: String?
@@ -4551,13 +4708,9 @@ final class AppModel {
             for try await event in turn.events {
                 switch event {
                 case .replace(let content):
-                    if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
-                        workingMessages[index].content = content
-                    }
+                    replaceAssistantContent(content, to: assistantID, in: &workingMessages)
                 case .text(let delta):
-                    if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
-                        workingMessages[index].content += delta
-                    }
+                    applyAssistantDelta(delta, to: assistantID, in: &workingMessages)
                 case .reasoningReplace(let delta):
                     if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
                         workingMessages[index].reasoning =
@@ -4579,6 +4732,7 @@ final class AppModel {
                             : statusText(for: status)
                     }
                 case .askUser(let prompt):
+                    stopDictationSpeech()
                     if epoch == conversationEpoch {
                         pendingAskUser = prompt
                         askQuestionIndex = 0
@@ -4586,6 +4740,7 @@ final class AppModel {
                         askOtherAnswers = [:]
                     }
                 case .approval(let approval):
+                    stopDictationSpeech()
                     if epoch == conversationEpoch {
                         pendingApproval = approval
                     }
@@ -4627,9 +4782,7 @@ final class AppModel {
                 ) {
                 switch event {
                 case .text(let delta):
-                    if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
-                        workingMessages[index].content += delta
-                    }
+                    applyAssistantDelta(delta, to: assistantID, in: &workingMessages)
                 case .reasoning(let delta):
                     if let index = workingMessages.firstIndex(where: { $0.id == assistantID }) {
                         workingMessages[index].reasoning =
@@ -5140,7 +5293,7 @@ final class AppModel {
     func consumePendingVoiceLaunch() {
         let key = "nui.pendingVoiceLaunch"
         let newChatKey = "nui.pendingNewChatLaunch"
-        guard let defaults = UserDefaults(suiteName: "group.com.morphdev.nui")
+        guard let defaults = UserDefaults(suiteName: "group.com.morphdev.OpenNativeUI")
         else { return }
         let voice = defaults.bool(forKey: key)
         let newChat = defaults.bool(forKey: newChatKey)
