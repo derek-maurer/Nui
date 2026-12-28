@@ -306,6 +306,14 @@ final class AppModel {
     @ObservationIgnored private var debugAttachmentData: [String: Data] = [:]
     #endif
     @ObservationIgnored private var activeSocket: OpenWebUISocketClient?
+    /// Long-lived Socket.IO connection for account-level conversation list
+    /// events (read state, active generation). Separate from turn sockets.
+    @ObservationIgnored private var conversationListSocket: OpenWebUISocketClient?
+    @ObservationIgnored private var conversationListSocketTask: Task<Void, Never>?
+    @ObservationIgnored private var conversationListSocketGeneration = UUID()
+    @ObservationIgnored private var conversationListSocketConnected = false
+    @ObservationIgnored private var pendingConversationReadIDs: Set<String> = []
+    @ObservationIgnored private var conversationListRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var conversationEpoch = 0
     @ObservationIgnored private var storeContainer: ModelContainer?
     @ObservationIgnored private var store: NuiStore?
@@ -695,7 +703,9 @@ final class AppModel {
                     updatedAt: record.updatedAtMs / 1_000,
                     model: record.model.isEmpty ? nil : record.model,
                     pinned: record.pinned,
-                    archived: record.archived
+                    archived: record.archived,
+                    lastReadAt: record.updatedAtMs / 1_000,
+                    active: false
                 )
             }
         if !cachedConversations.isEmpty, conversations.isEmpty {
@@ -833,6 +843,7 @@ final class AppModel {
         }
 
         activeConversationID = loaded.conversationID
+        markConversationRead(loaded.conversationID)
         chat = loaded
         let assistant = loaded.messages.first { $0.id == turn.assistantMessageID }
         let action = TurnResumePolicy.decide(
@@ -2076,6 +2087,9 @@ final class AppModel {
                 chat = current
             }
             refreshActiveConversationSummary()
+            if activeConversationID == saved {
+                markConversationRead(saved)
+            }
         }
         return saved
     }
@@ -2535,10 +2549,10 @@ final class AppModel {
             token = storedToken
             syncWatchConnection()
 
-            let api = try OpenWebUIClient(
-                baseURL: profile.baseURL,
-                token: storedToken,
-                customHeaders: profile.headers
+            let api = try makeOpenWebUIClient(
+                profile: profile,
+                credentials: credentials,
+                scope: account.scope
             )
             client = api
 
@@ -2548,6 +2562,7 @@ final class AppModel {
             phase = .workspace
             launchLog.info("launch: workspace shown at \(self.ms(since: launchStarted), privacy: .public)ms")
 
+            startConversationListSocket()
             async let validation = api.validateSession()
             async let refreshedConfiguration = api.configuration()
             async let refreshedModels: Void = loadModels()
@@ -2627,6 +2642,7 @@ final class AppModel {
                 scope: newAccount.scope
             )
 
+            stopConversationListSocket()
             profile = newProfile
             account = newAccount
             refreshModelPreferences()
@@ -2663,6 +2679,7 @@ final class AppModel {
 
         registry = try vault.saveRegistry(registry)
         refreshSavedConnections()
+        stopConversationListSocket()
 
         profile = newProfile
         account = nil
@@ -2694,6 +2711,7 @@ final class AppModel {
         sendTask?.cancel()
         sendTask = nil
         activeSocket = nil
+        stopConversationListSocket()
         isStreaming = false
         conversationEpoch += 1
         conversations = []
@@ -2758,18 +2776,20 @@ final class AppModel {
             return
         }
         do {
-            let api = try OpenWebUIClient(
-                baseURL: targetProfile.baseURL,
-                token: token,
-                customHeaders: targetProfile.headers
+            let api = try makeOpenWebUIClient(
+                profile: targetProfile,
+                credentials: credentials,
+                scope: target.scope
             )
             client = api
             hydrateCachedData()
+            startConversationListSocket()
             configuration = try? await api.configuration()
             await loadModels()
             await loadConversations()
             applyWebSearchDefaultForBlankConversation()
         } catch {
+            stopConversationListSocket()
             report(error, fallback: "The account could not be activated.")
             phase = .signIn
         }
@@ -2794,6 +2814,19 @@ final class AppModel {
                 password: password,
                 customHeaders: profile.headers
             )
+            let bootstrapClient = try OpenWebUIClient(
+                baseURL: profile.baseURL,
+                token: result.token,
+                customHeaders: profile.headers
+            )
+            let nativeSession = try? await bootstrapClient.createNativeSession(name: "Nui on iOS")
+            let credentials = ConnectionCredentials(
+                token: nativeSession?.token ?? result.token,
+                sessionKey: nativeSession?.sessionID,
+                refreshToken: nativeSession?.refreshToken,
+                expiresAt: nativeSession?.expiresAt
+            )
+
             var registry = try vault.loadRegistry()
             let existingAccount = registry.accounts.first {
                 $0.connectionID == profile.id
@@ -2811,26 +2844,25 @@ final class AppModel {
             registry.activeConnectionID = profile.id
             registry = try vault.saveRegistry(registry)
             refreshSavedConnections()
-            try vault.saveCredentials(
-                ConnectionCredentials(token: result.token),
-                scope: newAccount.scope
-            )
+            try vault.saveCredentials(credentials, scope: newAccount.scope)
 
             account = newAccount
             refreshModelPreferences()
-            token = result.token
+            token = credentials.token
             syncWatchConnection()
-            client = try OpenWebUIClient(
-                baseURL: profile.baseURL,
-                token: result.token,
-                customHeaders: profile.headers
+            client = try makeOpenWebUIClient(
+                profile: profile,
+                credentials: credentials,
+                scope: newAccount.scope
             )
+            startConversationListSocket()
             configuration = try? await client?.configuration()
             applyWebSearchDefaultForBlankConversation()
             phase = .workspace
             await loadModels()
             await loadConversations()
         } catch {
+            stopConversationListSocket()
             report(error, fallback: "Sign-in failed.")
         }
     }
@@ -2950,12 +2982,14 @@ final class AppModel {
             }
             conversations = directChats.values
                 .map { snapshot in
-                    ConversationSummary(
+                    let updated = snapshot.messages.last?.timestamp ?? 0
+                    return ConversationSummary(
                         id: snapshot.conversationID,
                         title: snapshot.title,
                         createdAt: snapshot.messages.first?.timestamp ?? 0,
-                        updatedAt: snapshot.messages.last?.timestamp ?? 0,
-                        model: snapshot.models.first
+                        updatedAt: updated,
+                        model: snapshot.models.first,
+                        lastReadAt: updated
                     )
                 }
                 .sorted { $0.updatedAt > $1.updatedAt }
@@ -3233,7 +3267,8 @@ final class AppModel {
         let created = chat.messages.first?.timestamp ?? existing?.createdAt ?? 0
         let updated = chat.messages.last?.timestamp
             ?? Int64(Date().timeIntervalSince1970)
-        let summary = ConversationSummary(
+        let isServerConversation = directClient == nil
+        var summary = ConversationSummary(
             id: id,
             title: chat.title.isEmpty ? (existing?.title ?? "New Chat") : chat.title,
             createdAt: created,
@@ -3241,8 +3276,13 @@ final class AppModel {
             model: chat.models.first ?? existing?.model,
             folderID: existing?.folderID ?? composerFolderID,
             pinned: existing?.pinned ?? false,
-            archived: existing?.archived ?? false
+            archived: existing?.archived ?? false,
+            lastReadAt: isServerConversation ? existing?.lastReadAt : updated,
+            active: isServerConversation ? (existing?.active ?? false) : false
         )
+        if isServerConversation, activeConversationID == id {
+            summary.markRead(at: max(updated, Int64(Date().timeIntervalSince1970)))
+        }
         conversations.removeAll { $0.id == id }
         conversations.insert(summary, at: 0)
         persistConversationSummaries([summary])
@@ -3278,6 +3318,9 @@ final class AppModel {
             return
         }
         guard let api = client else { return }
+        if let previous = activeConversationID, previous != conversation.id {
+            markConversationRead(previous)
+        }
         sendTask?.cancel()
         sendTask = nil
         isStreaming = false
@@ -3285,6 +3328,7 @@ final class AppModel {
         sendFlight = nil
         let epoch = conversationEpoch
         activeConversationID = conversation.id
+        markConversationRead(conversation.id)
         chat = nil
         composerFolderID = conversation.folderID
         selectedToolIDs = []
@@ -3519,6 +3563,200 @@ final class AppModel {
         }
     }
 
+    private func refreshFoldersFromSocket() async {
+        guard let api = client, !folders.isEmpty else { return }
+        guard let loaded = try? await api.listFolders() else { return }
+        folders = loaded.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    // MARK: - Conversation list live sync
+
+    private func startConversationListSocket() {
+        stopConversationListSocket()
+        guard let api = client else { return }
+        let generation = UUID()
+        conversationListSocketGeneration = generation
+        conversationListSocketTask = Task { [weak self] in
+            var hasConnected = false
+            while !Task.isCancelled {
+                guard let self,
+                      self.conversationListSocketGeneration == generation,
+                      self.client === api
+                else { return }
+                let socket: OpenWebUISocketClient
+                do {
+                    socket = try await api.makeSocketClient()
+                } catch {
+                    return
+                }
+                self.conversationListSocket = socket
+                do {
+                    try await socket.connect()
+                    guard self.conversationListSocketGeneration == generation,
+                          self.client === api
+                    else {
+                        await socket.close()
+                        return
+                    }
+                    self.conversationListSocketConnected = true
+                    await self.flushPendingConversationReads(on: socket)
+                    if hasConnected {
+                        self.scheduleConversationRefreshFromSocket()
+                    } else {
+                        hasConnected = true
+                    }
+                    let stream = await socket.eventStream()
+                    for try await event in stream {
+                        guard !Task.isCancelled,
+                              self.conversationListSocketGeneration == generation
+                        else { break }
+                        if case .event(let name, let payload, _) = event,
+                           name == "events" || name == "chat-events" {
+                            self.handleConversationListSocketEvent(payload)
+                        }
+                    }
+                } catch is CancellationError {
+                    await socket.close()
+                    return
+                } catch let error as NuiError where error.isAuthenticationRejection {
+                    if self.conversationListSocketGeneration == generation {
+                        self.conversationListSocketConnected = false
+                        if self.conversationListSocket === socket {
+                            self.conversationListSocket = nil
+                        }
+                    }
+                    await socket.close()
+                    return
+                } catch {
+                    // Socket dropped; reconnect below while this account is active.
+                }
+                if self.conversationListSocketGeneration == generation {
+                    self.conversationListSocketConnected = false
+                    if self.conversationListSocket === socket {
+                        self.conversationListSocket = nil
+                    }
+                }
+                await socket.close()
+                if Task.isCancelled || self.client !== api
+                    || self.conversationListSocketGeneration != generation {
+                    return
+                }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    private func stopConversationListSocket() {
+        conversationListSocketGeneration = UUID()
+        conversationListSocketTask?.cancel()
+        conversationListSocketTask = nil
+        conversationListRefreshTask?.cancel()
+        conversationListRefreshTask = nil
+        if let socket = conversationListSocket {
+            Task { await socket.close() }
+        }
+        conversationListSocket = nil
+        conversationListSocketConnected = false
+        pendingConversationReadIDs.removeAll()
+    }
+
+    private func flushPendingConversationReads(on socket: OpenWebUISocketClient) async {
+        let ids = Array(pendingConversationReadIDs)
+        for id in ids {
+            do {
+                try await socket.sendConversationRead(chatID: id)
+                if conversationListSocket === socket {
+                    pendingConversationReadIDs.remove(id)
+                }
+            } catch {
+                return
+            }
+        }
+    }
+
+    /// Marks a conversation read locally and on the server. Open WebUI only
+    /// accepts single-chat read updates over Socket.IO; queued ids flush when
+    /// the list socket (re)connects.
+    func markConversationRead(_ id: String) {
+        guard client != nil, !id.isEmpty else { return }
+        let target = max(
+            Int64(Date().timeIntervalSince1970),
+            conversations.first { $0.id == id }?.updatedAt ?? 0
+        )
+        if let index = conversations.firstIndex(where: { $0.id == id }),
+           (conversations[index].lastReadAt ?? 0) < target {
+            conversations[index].markRead(at: target)
+        }
+        pendingConversationReadIDs.insert(id)
+        guard conversationListSocketConnected,
+              let socket = conversationListSocket
+        else { return }
+        Task { [weak self] in
+            do {
+                try await socket.sendConversationRead(chatID: id)
+                guard let self, self.conversationListSocket === socket else { return }
+                self.pendingConversationReadIDs.remove(id)
+            } catch {
+                // Stays queued until the next reconnect.
+            }
+        }
+    }
+
+    private func handleConversationListSocketEvent(_ payload: JSONValue) {
+        guard let event = ConversationListSocketEvent(payload: payload) else { return }
+        switch event {
+        case .chatActive(let chatID, let active, _):
+            if let chatID, let index = conversations.firstIndex(where: { $0.id == chatID }) {
+                if conversations[index].active != active {
+                    conversations[index].active = active
+                }
+            } else if active {
+                scheduleConversationRefreshFromSocket()
+            }
+            if let chatID, !active, activeConversationID == chatID {
+                markConversationRead(chatID)
+            }
+        case .chatList(let chatID, let lastReadAt, _, let folderUnreadCounts):
+            applyFolderUnreadCounts(folderUnreadCounts)
+            if let chatID, let lastReadAt {
+                applyConversationReadAt(lastReadAt, chatID: chatID)
+                return
+            }
+            scheduleConversationRefreshFromSocket()
+        }
+    }
+
+    private func applyConversationReadAt(_ lastReadAt: Int64, chatID: String) {
+        guard let index = conversations.firstIndex(where: { $0.id == chatID }) else { return }
+        conversations[index].lastReadAt = lastReadAt
+    }
+
+    private func applyFolderUnreadCounts(_ counts: [String: Int]) {
+        guard !counts.isEmpty else { return }
+        for index in folders.indices {
+            if let count = counts[folders[index].id] {
+                folders[index].setUnreadCount(count)
+            }
+        }
+    }
+
+    private func scheduleConversationRefreshFromSocket() {
+        guard client != nil else { return }
+        conversationListRefreshTask?.cancel()
+        conversationListRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, let self, self.client != nil else { return }
+            if self.isLoadingConversations {
+                try? await Task.sleep(for: .milliseconds(400))
+            }
+            guard !Task.isCancelled else { return }
+            await self.loadConversations(quietly: true)
+            await self.refreshFoldersFromSocket()
+        }
+    }
+
     func folder(id: String) async -> Folder? {
         guard let api = client else { return nil }
         do {
@@ -3569,8 +3807,9 @@ final class AppModel {
             var data = folder.data ?? FolderData()
             data.systemPrompt = systemPrompt?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             data.files = files
-            let updated = try await api.updateFolderData(id: folder.id, data: data)
+            var updated = try await api.updateFolderData(id: folder.id, data: data)
             if let index = folders.firstIndex(where: { $0.id == folder.id }) {
+                updated.setUnreadCount(folders[index].unreadCount)
                 folders[index] = updated
             }
             NuiToastCenter.shared.show("Folder updated")
@@ -3604,8 +3843,9 @@ final class AppModel {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         do {
-            let updated = try await api.renameFolder(id: folder.id, name: trimmed)
+            var updated = try await api.renameFolder(id: folder.id, name: trimmed)
             if let index = folders.firstIndex(where: { $0.id == folder.id }) {
+                updated.setUnreadCount(folders[index].unreadCount)
                 folders[index] = updated
             }
         } catch {
@@ -3929,6 +4169,9 @@ final class AppModel {
     }
 
     func startNewChat() {
+        if let activeConversationID {
+            markConversationRead(activeConversationID)
+        }
         stopHandsFreeVoice()
         stopDictationSpeech()
         closeRealtimeCall()
@@ -4854,6 +5097,9 @@ final class AppModel {
             }
             if account?.id == accountID, !Task.isCancelled {
                 refreshActiveConversationSummary()
+                if epoch == conversationEpoch, let effectiveConversationID {
+                    markConversationRead(effectiveConversationID)
+                }
             }
         } else {
             do {
@@ -4876,6 +5122,9 @@ final class AppModel {
                 }
                 if account?.id == accountID {
                     refreshActiveConversationSummary()
+                    if epoch == conversationEpoch {
+                        markConversationRead(savedID)
+                    }
                 }
             } catch {
                 if epoch == conversationEpoch {
@@ -4939,6 +5188,7 @@ final class AppModel {
     func signOut() async throws {
         sendTask?.cancel()
         sendTask = nil
+        stopConversationListSocket()
         conversationEpoch += 1
         isStreaming = false
         if let account {
@@ -4978,6 +5228,7 @@ final class AppModel {
     func removeConnection() throws {
         sendTask?.cancel()
         sendTask = nil
+        stopConversationListSocket()
         conversationEpoch += 1
         isStreaming = false
         if let account {
@@ -5464,14 +5715,16 @@ final class AppModel {
                 createdAt: now - 7_200,
                 updatedAt: now - 3_600,
                 model: "gpt-4o",
-                pinned: true
+                pinned: true,
+                lastReadAt: now - 3_600
             ),
             ConversationSummary(
                 id: "demo-2",
                 title: "Quarterly release checklist",
                 createdAt: now - 90_000,
                 updatedAt: now - 86_400,
-                model: "claude-sonnet"
+                model: "claude-sonnet",
+                lastReadAt: now - 86_400
             ),
             ConversationSummary(
                 id: "demo-3",
@@ -5479,7 +5732,8 @@ final class AppModel {
                 createdAt: now - 260_000,
                 updatedAt: now - 259_200,
                 model: "gpt-4o",
-                folderID: folder.id
+                folderID: folder.id,
+                lastReadAt: now - 259_200
             )
         ]
         activeConversationID = "demo-1"
@@ -5980,6 +6234,41 @@ final class AppModel {
         registry.activeConnectionID = profile.id
         registry.activeAccountID = account.id
         _ = try vault.saveRegistry(registry)
+    }
+
+    private func makeOpenWebUIClient(
+        profile: ConnectionProfile,
+        credentials: ConnectionCredentials,
+        scope: AccountScope
+    ) throws -> OpenWebUIClient {
+        try OpenWebUIClient(
+            baseURL: profile.baseURL,
+            token: credentials.token,
+            refreshToken: credentials.refreshToken,
+            expiresAt: credentials.expiresAt,
+            sessionID: credentials.sessionKey,
+            customHeaders: profile.headers,
+            onSessionRefreshed: { [weak self] refreshed in
+                await MainActor.run {
+                    guard let self, self.account?.scope == scope else { return }
+                    var current = (try? self.vault.loadCredentials(scope: scope))
+                        ?? ConnectionCredentials()
+                    current.token = refreshed.token
+                    if let refreshToken = refreshed.refreshToken {
+                        current.refreshToken = refreshToken
+                    }
+                    if let expiresAt = refreshed.expiresAt {
+                        current.expiresAt = expiresAt
+                    }
+                    if let sessionID = refreshed.sessionID {
+                        current.sessionKey = sessionID
+                    }
+                    try? self.vault.saveCredentials(current, scope: scope)
+                    self.token = refreshed.token
+                    self.syncWatchConnection()
+                }
+            }
+        )
     }
 }
 

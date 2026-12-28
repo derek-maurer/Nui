@@ -74,6 +74,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -684,6 +687,24 @@ private fun SearchResultRow(
             .testTag("conversation.search.row.${conversation.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (conversation.active) {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .size(12.dp)
+                    .semantics { contentDescription = "Generating" },
+                color = colors.accent,
+                strokeWidth = 1.5.dp,
+            )
+            Spacer(Modifier.width(6.dp))
+        } else if (conversation.isUnread && !active) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .semantics { contentDescription = "Unread" }
+                    .background(colors.accent, CircleShape),
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         Icon(
             if (conversation.pinned) Icons.Rounded.PushPin else Icons.Rounded.ChatBubbleOutline,
             contentDescription = null,
@@ -710,6 +731,37 @@ private fun SearchResultRow(
             }
         }
     }
+}
+
+private fun compactUnreadCount(count: Int): String {
+    if (count >= 1_000) {
+        val thousands = count / 1_000.0
+        val formatted = if (count % 1_000 == 0) {
+            thousands.toInt().toString()
+        } else {
+            java.util.Locale.US.let { locale -> String.format(locale, "%.1f", thousands) }
+        }
+        return "${formatted}k"
+    }
+    return count.toString()
+}
+
+@Composable
+internal fun UnreadCountBadge(count: Int, modifier: Modifier = Modifier) {
+    val colors = LocalNuiColors.current
+    Text(
+        compactUnreadCount(count),
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = colors.accentText,
+        maxLines = 1,
+        modifier = modifier
+            .clearAndSetSemantics {
+                contentDescription = "${compactUnreadCount(count)} unread"
+            }
+            .background(colors.accent.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp),
+    )
 }
 
 private fun conversationRelativeTime(value: Long): String {
@@ -831,6 +883,10 @@ private fun FolderSection(
             )
             Spacer(Modifier.width(4.dp))
             Spacer(Modifier.weight(1f))
+            if (folder.unreadCount > 0) {
+                UnreadCountBadge(folder.unreadCount)
+                Spacer(Modifier.width(6.dp))
+            }
             if (folderConversations.isNotEmpty()) {
                 Text(
                     folderConversations.size.toString(),
@@ -948,6 +1004,24 @@ private fun ConversationRow(
                     .padding(start = if (indented) 42.dp else 8.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (conversation.active) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .semantics { contentDescription = "Generating" },
+                        color = colors.accent,
+                        strokeWidth = 1.5.dp,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                } else if (conversation.isUnread && !active) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .semantics { contentDescription = "Unread" }
+                            .background(colors.accent, CircleShape),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(
                     conversation.title.ifEmpty { stringResource(R.string.shortcut_new_chat) },
                     fontSize = if (indented) 14.sp else 15.sp,

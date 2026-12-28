@@ -105,7 +105,15 @@ fun FoldersScreen(
                                 .testTag("folders.row.${folder.id}")
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                         ) {
-                            Text(folder.name, style = MaterialTheme.typography.bodyLarge)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(folder.name, style = MaterialTheme.typography.bodyLarge)
+                                if (folder.unreadCount > 0) {
+                                    UnreadCountBadge(folder.unreadCount)
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(
                                     onClick = {

@@ -80,7 +80,14 @@ data class ConversationSummary(
     val pinned: Boolean = false,
     val archived: Boolean = false,
     val folderId: String? = null,
-)
+    /** Epoch seconds of the last time the user viewed this chat (`last_read_at`). */
+    val lastReadAt: Long? = null,
+    /** True while the server has an active generation task for this chat. */
+    val active: Boolean = false,
+) {
+    val isUnread: Boolean
+        get() = !active && (lastReadAt == null || updatedAt > lastReadAt)
+}
 
 data class ChatSnapshot(
     val conversationId: String,
@@ -105,13 +112,26 @@ sealed interface ChatStreamEvent {
 
 class OpenWebUIClient(
     baseUrl: String,
-    val token: String? = null,
+    token: String? = null,
     internal val headers: Map<String, String> = emptyMap(),
     private val httpClient: OkHttpClient = defaultHttpClient(),
     internal val socketFactory: (String, String, Map<String, String>) -> SocketIOClient =
         { base, token, customHeaders -> OkHttpSocketIOClient(base, token, customHeaders) },
+    refreshToken: String? = null,
+    expiresAt: Long? = null,
+    refreshExpiresAt: Long? = null,
+    sessionId: String? = null,
+    private val onSessionRefreshed: (suspend (OpenWebUISessionCredentials) -> Unit)? = null,
 ) : ChatBackend {
     val baseUrl: String = ConnectionValidator.normalizedBaseUrl(baseUrl)
+    private val sessionState = OpenWebUISessionState(
+        initialToken = token,
+        refreshToken = refreshToken,
+        expiresAt = expiresAt,
+        refreshExpiresAt = refreshExpiresAt,
+        sessionId = sessionId,
+    )
+    val token: String? get() = sessionState.token
 
     init {
         ConnectionValidator.validateHeaders(headers)
@@ -123,15 +143,80 @@ class OpenWebUIClient(
     suspend fun serverConfiguration(): JsonObject =
         executeJson(request("/api/config").get().build())
 
-    suspend fun downloadFile(id: String): ByteArray = withContext(Dispatchers.IO) {
-        val response = httpClient.newCall(
-            request("/api/v1/files/${encodePathSegment(id)}/content").get().build(),
-        ).execute()
-        response.use {
-            if (!it.isSuccessful) throw httpError(it)
-            it.body?.bytes() ?: throw NuiError.Decoding("The file body is empty.")
-        }
+    suspend fun createNativeSession(name: String = "Nui on Android"): OpenWebUISessionCredentials {
+        val body = buildJsonObject { put("name", name) }
+        val root = executeJson(
+            request("/api/v1/auths/sessions")
+                .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build(),
+        )
+        val credentials = parseSessionCredentials(root)
+        sessionState.apply(credentials)
+        return credentials
     }
+
+    suspend fun ensureFreshToken(): String {
+        val current = sessionState.token?.takeIf { it.isNotEmpty() }
+            ?: throw NuiError.Unauthenticated("Sign in before continuing.")
+        val now = System.currentTimeMillis() / 1_000
+        if (sessionState.needsRefresh(now)) {
+            val refreshed = refreshSession(failedToken = current)
+            if (refreshed != null) return refreshed.token
+        }
+        return current
+    }
+
+    suspend fun refreshSession(failedToken: String? = null): OpenWebUISessionCredentials? =
+        sessionState.refresh(failedToken = failedToken, perform = { refreshToken ->
+            performSessionRefresh(refreshToken)
+        })
+
+    private suspend fun performSessionRefresh(
+        refreshToken: String,
+    ): OpenWebUISessionCredentials {
+        val body = buildJsonObject {
+            put("refresh_token", refreshToken)
+            put("request_id", java.util.UUID.randomUUID().toString().lowercase())
+        }
+        val root = executeJsonRaw(
+            Request.Builder()
+                .url("$baseUrl/api/v1/auths/sessions/refresh")
+                .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .header("Accept", "application/json")
+                .apply { headers.forEach { (name, value) -> header(name, value) } }
+                .build(),
+        )
+        val refreshed = parseSessionCredentials(root)
+        val credentials = refreshed.copy(
+            refreshToken = refreshed.refreshToken ?: refreshToken,
+            sessionId = refreshed.sessionId ?: sessionState.snapshot().sessionId,
+        )
+        sessionState.apply(credentials)
+        onSessionRefreshed?.invoke(credentials)
+        return credentials
+    }
+
+    private fun parseSessionCredentials(root: JsonObject): OpenWebUISessionCredentials {
+        val accessToken = root["token"]?.jsonPrimitive?.contentOrNull
+            ?.takeIf { it.isNotEmpty() }
+            ?: throw NuiError.Decoding("The server did not return a session token.")
+        return OpenWebUISessionCredentials(
+            token = accessToken,
+            refreshToken = root["refresh_token"]?.jsonPrimitive?.contentOrNull,
+            expiresAt = root["expires_at"]?.jsonPrimitive?.contentOrNull?.toLongOrNull(),
+            refreshExpiresAt = root["refresh_expires_at"]?.jsonPrimitive?.contentOrNull
+                ?.toLongOrNull(),
+            sessionId = root["session_id"]?.jsonPrimitive?.contentOrNull,
+        )
+    }
+
+    suspend fun downloadFile(id: String): ByteArray =
+        withAuthorizedResponse(
+            request("/api/v1/files/${encodePathSegment(id)}/content").get().build(),
+        ) { response ->
+            if (!response.isSuccessful) throw httpError(response)
+            response.body?.bytes() ?: throw NuiError.Decoding("The file body is empty.")
+        }
 
     suspend fun validateSession(): UserInfo {
         val root = executeJson(
@@ -198,14 +283,28 @@ class OpenWebUIClient(
                 }
             }
         }
-        val request = request("/api/chat/completions")
+        fun buildRequest(token: String) = request("/api/chat/completions")
             .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .header("Authorization", "Bearer $token")
             .build()
-        val call = httpClient.newCall(request)
+        val streamToken = ensureFreshToken()
         val job = currentCoroutineContext().job
-        val cancellation = job.invokeOnCompletion { call.cancel() }
+        var call = httpClient.newCall(buildRequest(streamToken))
+        var cancellation = job.invokeOnCompletion { call.cancel() }
         try {
-            val response = call.execute()
+            var response = call.execute()
+            if (response.code == 401) {
+                response.close()
+                val refreshed = refreshSession(failedToken = streamToken)
+                if (refreshed != null) {
+                    cancellation.dispose()
+                    call = httpClient.newCall(buildRequest(refreshed.token))
+                    cancellation = job.invokeOnCompletion { call.cancel() }
+                    response = call.execute()
+                } else {
+                    throw NuiError.Unauthenticated("The session expired. Please sign in again.")
+                }
+            }
             response.use { streamResponse ->
                 if (!streamResponse.isSuccessful) {
                     throw httpError(streamResponse)
@@ -279,15 +378,8 @@ class OpenWebUIClient(
 
     /** Executes a request whose success response may have an empty body. */
     internal suspend fun executeUnit(request: Request) {
-        val response = try {
-            withIo { httpClient.newCall(request).execute() }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: IOException) {
-            throw NuiError.Network("The server could not be reached.")
-        }
-        response.use {
-            if (!it.isSuccessful) throw httpError(it)
+        withAuthorizedResponse(request) { response ->
+            if (!response.isSuccessful) throw httpError(response)
         }
     }
 
@@ -299,7 +391,19 @@ class OpenWebUIClient(
 
     internal suspend fun executeJsonElement(
         request: Request,
-    ): kotlinx.serialization.json.JsonElement {
+    ): kotlinx.serialization.json.JsonElement =
+        withAuthorizedResponse(request) { response ->
+            if (!response.isSuccessful) throw httpError(response)
+            val text = response.body?.string()
+                ?: throw NuiError.Decoding("The server returned no body.")
+            try {
+                kotlinx.serialization.json.Json.parseToJsonElement(text)
+            } catch (_: Exception) {
+                throw NuiError.Decoding("The server response could not be read.")
+            }
+        }
+
+    internal suspend fun executeJsonRaw(request: Request): JsonObject {
         val response = try {
             withIo { httpClient.newCall(request).execute() }
         } catch (error: CancellationException) {
@@ -312,10 +416,48 @@ class OpenWebUIClient(
             val text = it.body?.string()
                 ?: throw NuiError.Decoding("The server returned no body.")
             return try {
-                kotlinx.serialization.json.Json.parseToJsonElement(text)
+                kotlinx.serialization.json.Json.parseToJsonElement(text).jsonObject
             } catch (_: Exception) {
                 throw NuiError.Decoding("The server response could not be read.")
             }
+        }
+    }
+
+    private suspend fun <T> withAuthorizedResponse(
+        request: Request,
+        block: (Response) -> T,
+    ): T {
+        var effective = request
+        var usedToken: String? = null
+        val authorized = request.header("Authorization") != null
+        if (authorized) {
+            val fresh = ensureFreshToken()
+            usedToken = fresh
+            effective = request.newBuilder()
+                .header("Authorization", "Bearer $fresh")
+                .build()
+        }
+        while (true) {
+            val response = try {
+                withIo { httpClient.newCall(effective).execute() }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: IOException) {
+                throw NuiError.Network("The server could not be reached.")
+            }
+            if (response.code == 401 && authorized && usedToken != null) {
+                response.close()
+                val refreshed = refreshSession(failedToken = usedToken)
+                if (refreshed != null) {
+                    usedToken = refreshed.token
+                    effective = request.newBuilder()
+                        .header("Authorization", "Bearer ${refreshed.token}")
+                        .build()
+                    continue
+                }
+                throw NuiError.Unauthenticated("The session expired. Please sign in again.")
+            }
+            return response.use(block)
         }
     }
 

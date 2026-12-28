@@ -11,6 +11,7 @@ import com.morphdev.nui.core.backends.hermes.HermesClient
 import com.morphdev.nui.core.backends.hermesgateway.HermesGatewayChatBackend
 import com.morphdev.nui.core.backends.hermesgateway.HermesGatewayClient
 import com.morphdev.nui.core.backends.openwebui.OpenWebUIClient
+import com.morphdev.nui.core.backends.openwebui.OpenWebUISessionCredentials
 import com.morphdev.nui.core.connections.BackendKind
 import com.morphdev.nui.core.connections.ConnectionProfile
 import com.morphdev.nui.core.connections.CredentialVault
@@ -33,12 +34,25 @@ class AppContainer(context: Context) {
         HermesGatewayOAuthStore(KeystoreSecretStore(context.applicationContext))
     }
 
-    fun backend(profile: ConnectionProfile, token: String?): ChatBackend =
+    fun backend(
+        profile: ConnectionProfile,
+        token: String?,
+        refreshToken: String? = null,
+        expiresAt: Long? = null,
+        refreshExpiresAt: Long? = null,
+        sessionId: String? = null,
+        onSessionRefreshed: (suspend (OpenWebUISessionCredentials) -> Unit)? = null,
+    ): ChatBackend =
         when (profile.kind) {
             BackendKind.OPEN_WEB_UI -> OpenWebUIClient(
                 baseUrl = profile.baseUrl,
                 token = token,
                 headers = profile.headers,
+                refreshToken = refreshToken,
+                expiresAt = expiresAt,
+                refreshExpiresAt = refreshExpiresAt,
+                sessionId = sessionId,
+                onSessionRefreshed = onSessionRefreshed,
             )
             BackendKind.OPEN_AI -> OpenAICompatibleClient(
                 baseUrl = profile.baseUrl,
@@ -76,10 +90,23 @@ class AppContainer(context: Context) {
             )
         }
 
-    fun client(profile: ConnectionProfile, token: String?): OpenWebUIClient =
+    fun client(
+        profile: ConnectionProfile,
+        token: String?,
+        refreshToken: String? = null,
+        expiresAt: Long? = null,
+        refreshExpiresAt: Long? = null,
+        sessionId: String? = null,
+        onSessionRefreshed: (suspend (OpenWebUISessionCredentials) -> Unit)? = null,
+    ): OpenWebUIClient =
         OpenWebUIClient(
             baseUrl = profile.baseUrl,
             token = token,
             headers = profile.headers,
+            refreshToken = refreshToken,
+            expiresAt = expiresAt,
+            refreshExpiresAt = refreshExpiresAt,
+            sessionId = sessionId,
+            onSessionRefreshed = onSessionRefreshed,
         )
 }

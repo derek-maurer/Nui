@@ -91,7 +91,7 @@ final class LiveOpenWebUITests: XCTestCase {
             }
         }
 
-        let socket = try client.makeSocketClient()
+        let socket = try await client.makeSocketClient()
         try await socket.connect()
         let socketSession = await socket.sessionID
         XCTAssertFalse(socketSession?.isEmpty ?? true)

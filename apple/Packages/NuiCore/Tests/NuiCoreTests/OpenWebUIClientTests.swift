@@ -582,6 +582,159 @@ final class OpenWebUIClientTests: XCTestCase {
             XCTAssertEqual(error.userMessage, "Invalid token")
         }
     }
+
+    func testExpiredAccessTokenRefreshesBeforeRequest() async throws {
+        let paths = PathBox()
+        let refreshed = CredentialsBox()
+        let future = Int64(Date().timeIntervalSince1970) + 900
+        MockURLProtocol.handler = { request in
+            let path = request.url?.path ?? ""
+            paths.values.append(path)
+            switch path {
+            case "/api/v1/auths/sessions/refresh":
+                let body = try XCTUnwrap(requestBody(request))
+                let json = try XCTUnwrap(
+                    JSONSerialization.jsonObject(with: body) as? [String: Any]
+                )
+                XCTAssertEqual(json["refresh_token"] as? String, "refresh-1")
+                return (
+                    response(request, status: 200),
+                    Data(
+                        """
+                        {
+                          "session_id": "session-1",
+                          "token": "token-2",
+                          "token_type": "Bearer",
+                          "expires_at": \(future),
+                          "refresh_token": "refresh-2",
+                          "refresh_expires_at": \(future + 3600)
+                        }
+                        """.utf8
+                    )
+                )
+            case "/api/v1/chats":
+                XCTAssertEqual(
+                    request.value(forHTTPHeaderField: "Authorization"),
+                    "Bearer token-2"
+                )
+                return (response(request, status: 200), Data("[]".utf8))
+            default:
+                XCTFail("Unexpected path \(path)")
+                return (response(request, status: 500), Data())
+            }
+        }
+        let client = try OpenWebUIClient(
+            baseURL: "https://example.test",
+            token: "token-1",
+            refreshToken: "refresh-1",
+            expiresAt: Int64(Date().timeIntervalSince1970) - 60,
+            session: testSession(),
+            onSessionRefreshed: { credentials in
+                refreshed.values.append(credentials)
+            }
+        )
+
+        let conversations = try await client.listConversations()
+
+        XCTAssertTrue(conversations.isEmpty)
+        XCTAssertEqual(paths.values, ["/api/v1/auths/sessions/refresh", "/api/v1/chats"])
+        XCTAssertEqual(refreshed.values.last?.token, "token-2")
+        XCTAssertEqual(refreshed.values.last?.refreshToken, "refresh-2")
+        XCTAssertEqual(refreshed.values.last?.sessionID, "session-1")
+        let currentToken = await Task { client.token }.value
+        XCTAssertEqual(currentToken, "token-2")
+    }
+
+    func testUnauthorizedRequestRefreshesAndRetriesOnce() async throws {
+        let paths = PathBox()
+        let future = Int64(Date().timeIntervalSince1970) + 900
+        MockURLProtocol.handler = { request in
+            let path = request.url?.path ?? ""
+            paths.values.append(path)
+            if path == "/api/v1/auths" || path == "/api/v1/auths/" {
+                let auth = request.value(forHTTPHeaderField: "Authorization")
+                if auth == "Bearer token-1" {
+                    return (
+                        response(request, status: 401),
+                        Data(#"{"detail":"Invalid token"}"#.utf8)
+                    )
+                }
+                XCTAssertEqual(auth, "Bearer token-2")
+                return (
+                    response(request, status: 200),
+                    Data(
+                        """
+                        {"id":"user-1","email":"user@example.test","name":"Alex","role":"user"}
+                        """.utf8
+                    )
+                )
+            }
+            if path == "/api/v1/auths/sessions/refresh" {
+                return (
+                    response(request, status: 200),
+                    Data(
+                        """
+                        {"session_id":"session-1","token":"token-2","expires_at":\(future),"refresh_token":"refresh-2"}
+                        """.utf8
+                    )
+                )
+            }
+            XCTFail("Unexpected path \(path)")
+            return (response(request, status: 500), Data())
+        }
+        let client = try OpenWebUIClient(
+            baseURL: "https://example.test",
+            token: "token-1",
+            refreshToken: "refresh-1",
+            expiresAt: future,
+            session: testSession()
+        )
+
+        let user = try await client.validateSession()
+
+        XCTAssertEqual(user.id, "user-1")
+        XCTAssertEqual(
+            paths.values,
+            ["/api/v1/auths", "/api/v1/auths/sessions/refresh", "/api/v1/auths"]
+        )
+    }
+
+    func testCreateNativeSessionExchangesBootstrapToken() async throws {
+        let future = Int64(Date().timeIntervalSince1970) + 900
+        MockURLProtocol.handler = { request in
+            XCTAssertEqual(request.url?.path, "/api/v1/auths/sessions")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer bootstrap")
+            let body = try XCTUnwrap(requestBody(request))
+            let json = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: body) as? [String: Any]
+            )
+            XCTAssertEqual(json["name"] as? String, "Nui on iOS")
+            return (
+                response(request, status: 200),
+                Data(
+                    """
+                    {"session_id":"session-1","token":"token-2","expires_at":\(future),"refresh_token":"refresh-2"}
+                    """.utf8
+                )
+            )
+        }
+        let client = try OpenWebUIClient(
+            baseURL: "https://example.test",
+            token: "bootstrap",
+            session: testSession()
+        )
+
+        let session = try await client.createNativeSession(name: "Nui on iOS")
+
+        XCTAssertEqual(session.token, "token-2")
+        XCTAssertEqual(session.refreshToken, "refresh-2")
+        XCTAssertEqual(session.sessionID, "session-1")
+        XCTAssertEqual(session.expiresAt, future)
+    }
+}
+
+private final class CredentialsBox: @unchecked Sendable {
+    var values: [OpenWebUISessionCredentials] = []
 }
 
 private func requestBody(_ request: URLRequest) -> Data? {

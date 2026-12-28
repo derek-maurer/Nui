@@ -149,6 +149,12 @@ public actor OpenWebUISocketClient {
         Task { await receiveLoop(socket) }
     }
 
+    /// Nonisolated accessor for callers outside the actor that need to
+    /// iterate the event stream.
+    public func eventStream() -> AsyncThrowingStream<SocketIOEvent, Error> {
+        events
+    }
+
     public func sendEvent(_ name: String, payload: JSONValue) async throws {
         guard let task else { throw NuiError.network("Socket.IO is not connected.") }
         try await send(SocketIOCodec.encodeEvent(name, payload: payload), on: task)

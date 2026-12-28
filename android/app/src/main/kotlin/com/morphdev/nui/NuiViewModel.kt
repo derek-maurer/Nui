@@ -32,8 +32,14 @@ import com.morphdev.nui.core.backends.openwebui.Channel
 import com.morphdev.nui.core.backends.openwebui.ChatAttachment
 import com.morphdev.nui.core.backends.openwebui.ChatMessage
 import com.morphdev.nui.core.backends.openwebui.ChatModel
+import com.morphdev.nui.core.backends.openwebui.ConversationListSocketEvent
 import com.morphdev.nui.core.backends.openwebui.ConversationSummary
+import com.morphdev.nui.core.backends.openwebui.OpenWebUISessionCredentials
 import com.morphdev.nui.core.backends.openwebui.Folder
+import com.morphdev.nui.core.backends.openwebui.SocketIOEvent
+import com.morphdev.nui.core.backends.openwebui.createEventSocket
+import com.morphdev.nui.core.backends.openwebui.parseConversationListSocketEvent
+import com.morphdev.nui.core.backends.openwebui.sendConversationRead
 import com.morphdev.nui.core.backends.openwebui.friendlyToolStatusText
 import com.morphdev.nui.core.backends.openwebui.Note
 import com.morphdev.nui.core.backends.openwebui.NoteAutosave
@@ -168,6 +174,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -571,6 +578,12 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     private var chatScrollSequence = 0
     private var voiceDispatch = false
     private var socket: SocketIOClient? = null
+    /** Long-lived account events socket for conversation read/active state. */
+    private var conversationListSocket: SocketIOClient? = null
+    private var conversationListSocketJob: Job? = null
+    private var conversationListSocketConnected = false
+    private val pendingConversationReadIds = mutableSetOf<String>()
+    private var conversationListRefreshJob: Job? = null
 
     fun bootstrap() {
         if (phase != Phase.Loading) return
@@ -605,11 +618,19 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 token = storedToken
                 restoreGatewayOAuthIfAvailable()
-                val resolved = container.backend(currentProfile, token ?: storedToken)
+                val resolved = container.backend(
+                    profile = currentProfile,
+                    token = token ?: storedToken,
+                    refreshToken = stored?.refreshToken,
+                    expiresAt = stored?.expiresAt,
+                    sessionId = stored?.sessionKey,
+                    onSessionRefreshed = sessionRefreshCallback(currentAccount.scope),
+                )
                 backend = resolved
                 attachGatewayDecisionSink(resolved)
                 val webUI = resolved as? OpenWebUIClient
                 client = webUI
+                if (webUI != null) startConversationListSocket()
                 ensureAccountScope(currentProfile, currentAccount)
 
                 // Cache-first: the workspace opens with whatever is on disk and
@@ -630,6 +651,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
+                stopConversationListSocket()
                 error = userMessage(failure)
                 phase = Phase.SignIn
             }
@@ -638,6 +660,27 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun launchLog(stage: String, started: Long) {
         Log.i("NuiLaunch", "$stage ${System.currentTimeMillis() - started}ms")
+    }
+
+    private fun sessionRefreshCallback(
+        scope: com.morphdev.nui.core.connections.AccountScope,
+    ): suspend (OpenWebUISessionCredentials) -> Unit = { refreshed ->
+        val current = runCatching { container.vault.loadCredentials(scope) }.getOrNull()
+            ?: ConnectionCredentials()
+        runCatching {
+            container.vault.saveCredentials(
+                scope,
+                current.copy(
+                    token = refreshed.token,
+                    refreshToken = refreshed.refreshToken ?: current.refreshToken,
+                    expiresAt = refreshed.expiresAt ?: current.expiresAt,
+                    sessionKey = refreshed.sessionId ?: current.sessionKey,
+                ),
+            )
+        }
+        if (account?.scope == scope) {
+            viewModelScope.launch { token = refreshed.token }
+        }
     }
 
     private suspend fun <T> capture(block: suspend () -> T): Result<T> = try {
@@ -679,6 +722,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             if (sessionError is NuiError && sessionError.code == 401) {
                 modelsJob.cancel()
                 chatsJob.cancel()
+                stopConversationListSocket()
                 phase = Phase.SignIn
                 error = null
                 return@coroutineScope
@@ -848,6 +892,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                     container.vault.saveRegistry(registry)
                     savedConnections = registry.connections
                     savedAccounts = registry.accounts
+                    stopConversationListSocket()
                     this@NuiViewModel.profile = profile
                     this@NuiViewModel.account = null
                     this@NuiViewModel.token = null
@@ -875,6 +920,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                     newAccount.scope,
                     ConnectionCredentials(token = key),
                 )
+                stopConversationListSocket()
                 this@NuiViewModel.profile = profile
                 this@NuiViewModel.account = newAccount
                 this@NuiViewModel.token = key
@@ -925,28 +971,52 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                     label = result.user.name.ifEmpty { result.user.email },
                     user = result.user,
                 )
+                val bootstrap = OpenWebUIClient(
+                    baseUrl = currentProfile.baseUrl,
+                    token = result.token,
+                    headers = currentProfile.headers,
+                )
+                val nativeSession = runCatching {
+                    bootstrap.createNativeSession("Nui on Android")
+                }.getOrNull()
+                val credentials = ConnectionCredentials(
+                    token = nativeSession?.token ?: result.token,
+                    sessionKey = nativeSession?.sessionId,
+                    refreshToken = nativeSession?.refreshToken,
+                    expiresAt = nativeSession?.expiresAt,
+                )
                 var registry = container.vault.loadRegistry()
+                val existingAccount = registry.accounts.firstOrNull {
+                    it.connectionId == currentProfile.id &&
+                        (it.user?.id == result.user.id || it.user?.email == result.user.email)
+                }
+                val accountId = existingAccount?.id ?: newAccount.id
+                val signedInAccount = newAccount.copy(id = accountId)
                 registry = registry.copy(
-                    accounts = registry.accounts
-                        .filterNot { it.id == newAccount.id }
-                        .plus(newAccount),
+                    accounts = registry.accounts.filterNot { it.id == accountId } + signedInAccount,
                     activeConnectionId = currentProfile.id,
-                    activeAccountId = newAccount.id,
+                    activeAccountId = accountId,
                 )
                 container.vault.saveRegistry(registry)
                 savedConnections = registry.connections
                 savedAccounts = registry.accounts
-                container.vault.saveCredentials(
-                    newAccount.scope,
-                    ConnectionCredentials(token = result.token),
+                container.vault.saveCredentials(signedInAccount.scope, credentials)
+                token = credentials.token
+                account = signedInAccount
+                ensureAccountScope(currentProfile, signedInAccount)
+                val resolved = container.client(
+                    profile = currentProfile,
+                    token = credentials.token,
+                    refreshToken = credentials.refreshToken,
+                    expiresAt = credentials.expiresAt,
+                    sessionId = credentials.sessionKey,
+                    onSessionRefreshed = sessionRefreshCallback(signedInAccount.scope),
                 )
-                token = result.token
-                account = newAccount
-                ensureAccountScope(currentProfile, newAccount)
-                val resolved = container.client(currentProfile, result.token)
+                stopConversationListSocket()
                 client = resolved
                 backend = resolved
                 attachGatewayDecisionSink(resolved)
+                startConversationListSocket()
                 models = loadModelsWithCache { resolved.listModels() }
                 loadModelPreferences()
                 applyStoredModel()
@@ -970,6 +1040,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
+                stopConversationListSocket()
                 error = userMessage(failure)
             } finally {
                 isWorking = false
@@ -1174,6 +1245,9 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                 conversations = runCatching { resolved.listConversations() }
                     .getOrDefault(conversations)
                 persistConversationSummaries(conversations)
+                activeConversationId?.let { currentId ->
+                    if (currentId == chatId) markConversationRead(currentId)
+                }
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
@@ -1478,6 +1552,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun startNewChat() {
+        activeConversationId?.let { markConversationRead(it) }
         stopDictationSpeech()
         stopVoiceSession()
         stop()
@@ -1560,7 +1635,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                 conversations = (loaded + remaining.filterNot { it.id in known })
                     .sortedByDescending { it.updatedAt }
                 firstPageConversationIds = loadedIds
-                persistConversationSummaries(loaded)
+                persistConversationSummaries(conversations)
                 val active = activeConversationId
                 if (active != null && active in removed) {
                     activeConversationId = null
@@ -1615,7 +1690,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                 conversations = conversations + loaded.filterNot { it.id in known }
                 conversationPage = next
                 hasMoreConversations = loaded.size >= 60
-                persistConversationSummaries(loaded)
+                persistConversationSummaries(conversations)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
@@ -1698,6 +1773,9 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     fun openConversation(id: String) {
         chatScrollRequest = null
         stopDictationSpeech()
+        activeConversationId?.let { previous ->
+            if (previous != id) markConversationRead(previous)
+        }
         composerFolderId = conversations.firstOrNull { it.id == id }?.folderId
         selectedToolIds = emptySet()
         val resolved = client
@@ -1723,6 +1801,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
             try {
                 val snapshot = resolved.loadChat(id)
                 activeConversationId = snapshot.conversationId
+                markConversationRead(snapshot.conversationId)
                 messages = snapshot.messages
                 showConversationList = false
                 showFolders = false
@@ -1815,6 +1894,243 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         firstPageConversationIds = loaded.map { it.id }.toSet()
         lastConversationRefreshAt = System.currentTimeMillis()
         persistConversationSummaries(loaded)
+    }
+
+    // MARK: conversation list live sync
+
+    private fun startConversationListSocket() {
+        stopConversationListSocket()
+        val webUI = client ?: return
+        conversationListSocketJob = viewModelScope.launch {
+            var hasConnected = false
+            while (isActive && client === webUI) {
+                val socket = runCatching { webUI.createEventSocket() }.getOrNull() ?: return@launch
+                conversationListSocket = socket
+                try {
+                    socket.connect()
+                    if (!isActive || client !== webUI) {
+                        socket.close()
+                        return@launch
+                    }
+                    conversationListSocketConnected = true
+                    flushPendingConversationReads(socket)
+                    if (hasConnected) scheduleConversationRefreshFromSocket() else hasConnected = true
+                    socket.events
+                        .takeWhile { it !is SocketIOEvent.Disconnected }
+                        .collect { event ->
+                            if (event is SocketIOEvent.Event &&
+                                (event.name == "events" || event.name == "chat-events")
+                            ) {
+                                handleConversationListSocketEvent(event.payload)
+                            }
+                        }
+                } catch (failure: CancellationException) {
+                    socket.close()
+                    throw failure
+                } catch (failure: NuiError.Unauthenticated) {
+                    if (conversationListSocket === socket) {
+                        conversationListSocket = null
+                        conversationListSocketConnected = false
+                    }
+                    socket.close()
+                    return@launch
+                } catch (failure: NuiError.PermissionDenied) {
+                    if (conversationListSocket === socket) {
+                        conversationListSocket = null
+                        conversationListSocketConnected = false
+                    }
+                    socket.close()
+                    return@launch
+                } catch (failure: Exception) {
+                    Log.w("NuiChat", "conversation list socket failed", failure)
+                }
+                if (conversationListSocket === socket) {
+                    conversationListSocket = null
+                    conversationListSocketConnected = false
+                }
+                socket.close()
+                if (!isActive || client !== webUI) break
+                delay(3_000)
+            }
+        }
+    }
+
+    private fun stopConversationListSocket() {
+        conversationListSocketJob?.cancel()
+        conversationListSocketJob = null
+        conversationListRefreshJob?.cancel()
+        conversationListRefreshJob = null
+        conversationListSocket?.close()
+        conversationListSocket = null
+        conversationListSocketConnected = false
+        pendingConversationReadIds.clear()
+    }
+
+    private suspend fun flushPendingConversationReads(socket: SocketIOClient) {
+        val ids = pendingConversationReadIds.toList()
+        for (id in ids) {
+            val sent = runCatching { socket.sendConversationRead(id) }.isSuccess
+            if (!sent) return
+            if (conversationListSocket === socket) pendingConversationReadIds.remove(id)
+        }
+    }
+
+    /**
+     * Marks a conversation read locally and emits the Socket.IO read event the
+     * website uses. Queued ids flush when the account events socket reconnects.
+     */
+    fun markConversationRead(id: String) {
+        if (client == null || id.isEmpty()) return
+        val now = System.currentTimeMillis() / 1_000
+        val target = maxOf(now, conversations.firstOrNull { it.id == id }?.updatedAt ?: 0L)
+        if (conversations.any { it.id == id && (it.lastReadAt ?: 0L) < target }) {
+            conversations = conversations.map { conversation ->
+                if (conversation.id == id && (conversation.lastReadAt ?: 0L) < target) {
+                    conversation.copy(lastReadAt = target)
+                } else {
+                    conversation
+                }
+            }
+        }
+        if (folderConversations.any { it.id == id && (it.lastReadAt ?: 0L) < target }) {
+            folderConversations = folderConversations.map { conversation ->
+                if (conversation.id == id && (conversation.lastReadAt ?: 0L) < target) {
+                    conversation.copy(lastReadAt = target)
+                } else {
+                    conversation
+                }
+            }
+        }
+        pendingConversationReadIds.add(id)
+        val socket = conversationListSocket
+        if (socket != null && conversationListSocketConnected) {
+            viewModelScope.launch {
+                val sent = runCatching { socket.sendConversationRead(id) }.isSuccess
+                if (sent && conversationListSocket === socket) {
+                    pendingConversationReadIds.remove(id)
+                }
+            }
+        }
+    }
+
+    private fun handleConversationListSocketEvent(payload: JsonElement) {
+        when (val event = parseConversationListSocketEvent(payload)) {
+            is ConversationListSocketEvent.ChatActive -> {
+                val chatId = event.chatId
+                if (chatId != null) {
+                    applyConversationActive(chatId, event.active)
+                }
+                if (event.active && chatId != null &&
+                    conversations.none { it.id == chatId }
+                ) {
+                    scheduleConversationRefreshFromSocket()
+                }
+                if (!event.active && chatId != null && chatId == activeConversationId) {
+                    markConversationRead(chatId)
+                }
+            }
+            is ConversationListSocketEvent.ChatList -> {
+                if (event.folderUnreadCounts.isNotEmpty()) {
+                    applyFolderUnreadCounts(event.folderUnreadCounts)
+                }
+                val chatId = event.chatId
+                val lastReadAt = event.lastReadAt
+                if (chatId != null && lastReadAt != null) {
+                    applyConversationReadAt(chatId, lastReadAt)
+                } else {
+                    scheduleConversationRefreshFromSocket()
+                }
+            }
+            null -> Unit
+        }
+    }
+
+    private fun applyConversationActive(chatId: String, active: Boolean) {
+        if (conversations.any { it.id == chatId && it.active != active }) {
+            conversations = conversations.map {
+                if (it.id == chatId) it.copy(active = active) else it
+            }
+        }
+        if (folderConversations.any { it.id == chatId && it.active != active }) {
+            folderConversations = folderConversations.map {
+                if (it.id == chatId) it.copy(active = active) else it
+            }
+        }
+    }
+
+    private fun applyConversationReadAt(chatId: String, lastReadAt: Long) {
+        if (conversations.any { it.id == chatId && it.lastReadAt != lastReadAt }) {
+            conversations = conversations.map {
+                if (it.id == chatId) it.copy(lastReadAt = lastReadAt) else it
+            }
+        }
+        if (folderConversations.any { it.id == chatId && it.lastReadAt != lastReadAt }) {
+            folderConversations = folderConversations.map {
+                if (it.id == chatId) it.copy(lastReadAt = lastReadAt) else it
+            }
+        }
+    }
+
+    private fun applyFolderUnreadCounts(counts: Map<String, Int>) {
+        if (folders.isEmpty() || counts.isEmpty()) return
+        if (folders.any { folder ->
+                counts[folder.id]?.let { it != folder.unreadCount } == true
+            }
+        ) {
+            folders = folders.map { folder ->
+                counts[folder.id]?.let { folder.copy(unreadCount = it) } ?: folder
+            }
+            activeFolder = activeFolder?.let { current ->
+                counts[current.id]?.let { current.copy(unreadCount = it) } ?: current
+            }
+        }
+    }
+
+    private fun scheduleConversationRefreshFromSocket() {
+        if (client == null) return
+        conversationListRefreshJob?.cancel()
+        conversationListRefreshJob = viewModelScope.launch {
+            delay(250)
+            refreshConversationsFromSocketNow()
+        }
+    }
+
+    private suspend fun refreshConversationsFromSocketNow() {
+        val resolved = client ?: return
+        if (isLoadingConversations || isLoadingMoreConversations) {
+            delay(300)
+        }
+        if (isLoadingConversations || isLoadingMoreConversations) return
+        try {
+            val loaded = resolved.listConversations(page = 1)
+            val loadedIds = loaded.map { it.id }.toSet()
+            val removed = firstPageConversationIds - loadedIds
+            val remaining = conversations.filterNot { it.id in removed }
+            val known = remaining.map { it.id }.toSet()
+            conversations = (loaded + remaining.filterNot { it.id in known })
+                .sortedByDescending { it.updatedAt }
+            firstPageConversationIds = loadedIds
+            lastConversationRefreshAt = System.currentTimeMillis()
+            persistConversationSummaries(conversations)
+            val active = activeConversationId
+            if (active != null && active in removed) {
+                activeConversationId = null
+                messages = emptyList()
+                composerFocusPending = true
+            }
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: Exception) {
+            // Quiet: a later refresh retries.
+        }
+        if (folders.isNotEmpty()) {
+            runCatching { resolved.listFolders() }.getOrNull()?.let { loaded ->
+                folders = loaded
+                activeFolder = activeFolder?.let { current ->
+                    loaded.firstOrNull { it.id == current.id } ?: current
+                }
+            }
+        }
     }
 
     fun togglePinned(conversation: ConversationSummary) {
@@ -2505,7 +2821,9 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         val resolved = client ?: return
         viewModelScope.launch {
             try {
+                val existing = folders.firstOrNull { it.id == id }
                 val updated = resolved.renameFolder(id, name)
+                    .let { if (existing != null) it.copy(unreadCount = existing.unreadCount) else it }
                 folders = folders
                     .map { if (it.id == updated.id) updated else it }
                     .sortedBy { it.name.lowercase() }
@@ -2530,7 +2848,9 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                 if (name.isNotBlank() && name != folders.firstOrNull { it.id == id }?.name) {
                     resolved.renameFolder(id, name)
                 }
+                val existing = folders.firstOrNull { it.id == id }
                 val updated = resolved.updateFolderData(id, systemPrompt, files)
+                    .let { if (existing != null) it.copy(unreadCount = existing.unreadCount) else it }
                 folders = folders
                     .map { if (it.id == updated.id) updated else it }
                     .sortedBy { it.name.lowercase() }
@@ -3952,6 +4272,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         }
         val outcome = coordinator.resume(scope, turn) ?: return
         activeConversationId = outcome.conversationId
+        markConversationRead(outcome.conversationId)
         messages = outcome.messages
         if (!outcome.adopted) {
             error = "The previous turn was interrupted."
@@ -4270,6 +4591,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
 
     fun beginAddConnection() {
         stop()
+        stopConversationListSocket()
         showAccounts = false
         showSettings = false
         profile = null
@@ -4286,6 +4608,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         val targetProfile = registry.connections.firstOrNull { it.id == target.connectionId } ?: return
         val credentials = container.vault.loadCredentials(target.scope) ?: return
         stop()
+        stopConversationListSocket()
         this.profile = targetProfile
         this.account = target
         token = credentials.token
@@ -4314,10 +4637,18 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         phase = Phase.Chat
         viewModelScope.launch {
             ensureAccountScope(targetProfile, target)
-            val resolved = container.backend(targetProfile, credentials.token)
+            val resolved = container.backend(
+                profile = targetProfile,
+                token = credentials.token,
+                refreshToken = credentials.refreshToken,
+                expiresAt = credentials.expiresAt,
+                sessionId = credentials.sessionKey,
+                onSessionRefreshed = sessionRefreshCallback(target.scope),
+            )
             backend = resolved
             attachGatewayDecisionSink(resolved)
             client = resolved as? OpenWebUIClient
+            if (client != null) startConversationListSocket()
             restoreGatewayOAuthIfAvailable()
             models = runCatching {
                 loadModelsWithCache { resolved.listModels() }
@@ -4442,6 +4773,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
     fun signOut() {
         val scope = account?.scope ?: return
         stop()
+        stopConversationListSocket()
         container.vault.deleteCredentials(scope)
         token = null
         client = null
@@ -4461,6 +4793,7 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
         val removingProfileId = profile?.id
         viewModelScope.launch {
             stop()
+            stopConversationListSocket()
             if (scope != null) {
                 container.vault.deleteCredentials(scope)
                 runCatching {
@@ -4556,6 +4889,8 @@ class NuiViewModel(private val container: AppContainer) : ViewModel() {
                     updatedAt = it.updatedAtMs,
                     pinned = it.pinned,
                     folderId = null,
+                    lastReadAt = it.updatedAtMs,
+                    active = false,
                 )
             }
         }.getOrDefault(emptyList())

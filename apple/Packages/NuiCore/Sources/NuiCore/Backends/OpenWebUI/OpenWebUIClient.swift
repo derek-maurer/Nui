@@ -12,18 +12,32 @@ public struct OpenWebUISignInResult: Sendable, Equatable {
 
 public final class OpenWebUIClient: Sendable {
     let baseURL: String
-    let token: String?
+    private let sessionState: OpenWebUISessionState
+    var token: String? { sessionState.token }
     private let customHeaders: [String: String]
     private let session: URLSession
+    private let onSessionRefreshed: (@Sendable (OpenWebUISessionCredentials) async -> Void)?
 
     public init(
         baseURL: String,
         token: String? = nil,
+        refreshToken: String? = nil,
+        expiresAt: Int64? = nil,
+        refreshExpiresAt: Int64? = nil,
+        sessionID: String? = nil,
         customHeaders: [String: String] = [:],
-        session: URLSession? = nil
+        session: URLSession? = nil,
+        onSessionRefreshed: (@Sendable (OpenWebUISessionCredentials) async -> Void)? = nil
     ) throws {
         self.baseURL = try ConnectionValidator.normalizedBaseURL(baseURL)
-        self.token = token
+        self.sessionState = OpenWebUISessionState(
+            token: token,
+            refreshToken: refreshToken,
+            expiresAt: expiresAt,
+            refreshExpiresAt: refreshExpiresAt,
+            sessionID: sessionID
+        )
+        self.onSessionRefreshed = onSessionRefreshed
         try ConnectionValidator.validateHeaders(customHeaders)
         self.customHeaders = customHeaders
 
@@ -113,15 +127,136 @@ public final class OpenWebUIClient: Sendable {
         )
     }
 
-    public func makeSocketClient() throws -> OpenWebUISocketClient {
-        guard let token, !token.isEmpty else {
-            throw NuiError.unauthenticated("Socket.IO requires a bearer token.")
-        }
+    public func makeSocketClient() async throws -> OpenWebUISocketClient {
+        let freshToken = try await ensureFreshToken()
         return try OpenWebUISocketClient(
             baseURL: baseURL,
-            token: token,
+            token: freshToken,
             customHeaders: customHeaders
         )
+    }
+
+    /// Exchanges a short-lived sign-in token for a renewable native session.
+    public func createNativeSession(name: String = "Nui") async throws -> OpenWebUISessionCredentials {
+        let body = try JSONEncoder.nui.encode(
+            JSONValue.object(["name": .string(name)])
+        )
+        let response = try await request(
+            path: "/api/v1/auths/sessions",
+            method: "POST",
+            body: body,
+            bearerToken: token
+        )
+        let session = try decodeNativeSession(response.data)
+        let credentials = OpenWebUISessionCredentials(
+            token: session.token,
+            refreshToken: session.refreshToken,
+            expiresAt: session.expiresAt,
+            refreshExpiresAt: session.refreshExpiresAt,
+            sessionID: session.sessionID
+        )
+        sessionState.apply(credentials)
+        return credentials
+    }
+
+    /// Returns the current access token, rotating the session first when the
+    /// short-lived bearer token is at or near expiry.
+    public func ensureFreshToken() async throws -> String {
+        guard let current = token, !current.isEmpty else {
+            throw NuiError.unauthenticated("Socket.IO requires a bearer token.")
+        }
+        let now = Int64(Date().timeIntervalSince1970)
+        if sessionState.needsRefresh(now: now) {
+            let refreshed = try await refreshSession(failedToken: nil)
+            return refreshed.token
+        }
+        return current
+    }
+
+    /// Rotates the native session using the stored refresh token. Concurrent
+    /// callers share one refresh request so the rotating refresh token is
+    /// never consumed twice.
+    @discardableResult
+    public func refreshSession(
+        failedToken: String? = nil
+    ) async throws -> OpenWebUISessionCredentials {
+        guard let credentials = try await sessionState.requestRefresh(
+            failedToken: failedToken,
+            makeTask: { refreshToken in
+                Task { try await self.performSessionRefresh(refreshToken: refreshToken) }
+            }
+        ) else {
+            throw NuiError.unauthenticated("Sign in again.")
+        }
+        return credentials
+    }
+
+    private func performSessionRefresh(
+        refreshToken: String
+    ) async throws -> OpenWebUISessionCredentials {
+        let body = try JSONEncoder.nui.encode(
+            JSONValue.object([
+                "refresh_token": .string(refreshToken),
+                "request_id": .string(UUID().uuidString.lowercased()),
+            ])
+        )
+        let request = try makeRequest(
+            path: "/api/v1/auths/sessions/refresh",
+            method: "POST",
+            body: body,
+            bearerToken: nil
+        )
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            if error.code == .cancelled { throw NuiError.cancelled }
+            if error.code == .timedOut { throw NuiError.timeout("The server did not respond in time.") }
+            throw NuiError.network("The server could not be reached.")
+        } catch {
+            throw NuiError.network("The server could not be reached.")
+        }
+        guard let http = response as? HTTPURLResponse else {
+            throw NuiError.decoding("The server returned a non-HTTP response.")
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            let detail = (try? JSONDecoder.nui.decode(JSONValue.self, from: data))?["detail"]?.stringValue
+            if http.statusCode == 401 || http.statusCode == 403 {
+                throw NuiError.unauthenticated(detail ?? "The session expired. Please sign in again.")
+            }
+            throw NuiError.remote(
+                detail ?? "The server returned HTTP \(http.statusCode).",
+                code: http.statusCode
+            )
+        }
+        let session = try decodeNativeSession(data)
+        let credentials = OpenWebUISessionCredentials(
+            token: session.token,
+            refreshToken: session.refreshToken ?? refreshToken,
+            expiresAt: session.expiresAt,
+            refreshExpiresAt: session.refreshExpiresAt,
+            sessionID: session.sessionID ?? sessionState.current.sessionID
+        )
+        sessionState.apply(credentials)
+        if let onSessionRefreshed {
+            await onSessionRefreshed(credentials)
+        }
+        return credentials
+    }
+
+    private func decodeNativeSession(_ data: Data) throws -> NativeSessionResponse {
+        do {
+            let payload = try JSONDecoder.nui.decode(NativeSessionResponse.self, from: data)
+            guard !payload.token.isEmpty else {
+                throw NuiError.decoding("The server did not return a session token.")
+            }
+            return payload
+        } catch let error as NuiError {
+            throw error
+        } catch {
+            throw NuiError.decoding("The session response could not be read.")
+        }
     }
 
     public func listModels() async throws -> [ChatModel] {
@@ -269,15 +404,31 @@ public final class OpenWebUIClient: Sendable {
                             params: params.isEmpty ? nil : params
                         )
                     )
-                    let request = try makeRequest(
+                    var streamToken = try await ensureFreshToken()
+                    var request = try makeRequest(
                         path: "/api/chat/completions",
                         method: "POST",
                         body: body,
-                        bearerToken: token
+                        bearerToken: streamToken
                     )
-                    let (bytes, response) = try await session.bytes(for: request)
-                    guard let http = response as? HTTPURLResponse else {
+                    var (bytes, response) = try await session.bytes(for: request)
+                    guard var http = response as? HTTPURLResponse else {
                         throw NuiError.decoding("The server returned a non-HTTP response.")
+                    }
+                    if http.statusCode == 401,
+                       let refreshed = try? await refreshSession(failedToken: streamToken) {
+                        streamToken = refreshed.token
+                        request = try makeRequest(
+                            path: "/api/chat/completions",
+                            method: "POST",
+                            body: body,
+                            bearerToken: streamToken
+                        )
+                        (bytes, response) = try await session.bytes(for: request)
+                        guard let retried = response as? HTTPURLResponse else {
+                            throw NuiError.decoding("The server returned a non-HTTP response.")
+                        }
+                        http = retried
                     }
                     if !(200..<300).contains(http.statusCode) {
                         let data = try await Self.collect(bytes, limit: 65_536)
@@ -491,34 +642,53 @@ public final class OpenWebUIClient: Sendable {
         guard let url = URL(string: baseURL + "/api/v1/files/") else {
             throw NuiError.invalidConfiguration("The upload URL is invalid.")
         }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 120
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(
-            "multipart/form-data; boundary=\(boundary)",
-            forHTTPHeaderField: "Content-Type"
-        )
-        for (name, value) in customHeaders {
-            request.setValue(value, forHTTPHeaderField: name)
+        func makeUploadRequest(token: String) -> URLRequest {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 120
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue(
+                "multipart/form-data; boundary=\(boundary)",
+                forHTTPHeaderField: "Content-Type"
+            )
+            for (name, value) in customHeaders {
+                request.setValue(value, forHTTPHeaderField: name)
+            }
+            if !token.isEmpty {
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+            request.httpBody = body
+            return request
         }
-        if let token, !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
-        request.httpBody = body
 
-        let data: Data
-        let response: URLResponse
+        var uploadToken = try await ensureFreshToken()
+        func load(token: String) async throws -> (data: Data, response: HTTPURLResponse) {
+            let data: Data
+            let response: URLResponse
+            do {
+                (data, response) = try await session.data(for: makeUploadRequest(token: token))
+            } catch {
+                throw NuiError.network("The attachment could not be uploaded.")
+            }
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode)
+            else {
+                throw NuiError.remote("The server rejected the attachment.", code: nil)
+            }
+            return (data, http)
+        }
+        let uploaded: Data
         do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            throw NuiError.network("The attachment could not be uploaded.")
+            uploaded = try await load(token: uploadToken).data
+        } catch let error as NuiError where error.isAuthenticationRejection {
+            if let refreshed = try? await refreshSession(failedToken: uploadToken) {
+                uploadToken = refreshed.token
+                uploaded = try await load(token: uploadToken).data
+            } else {
+                throw error
+            }
         }
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode)
-        else {
-            throw NuiError.remote("The server rejected the attachment.", code: nil)
-        }
+        let data = uploaded
         guard let root = try? JSONDecoder.nui.decode(JSONValue.self, from: data),
               let id = root["id"]?.stringValue
                 ?? root["file"]?["id"]?.stringValue
@@ -535,42 +705,56 @@ public final class OpenWebUIClient: Sendable {
         guard let url = URL(string: baseURL + "/api/v1/files/\(encoded)/content") else {
             throw NuiError.invalidConfiguration("The file URL is invalid.")
         }
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.timeoutInterval = 120
-        request.setValue("*/*", forHTTPHeaderField: "Accept")
-        for (name, value) in customHeaders {
-            request.setValue(value, forHTTPHeaderField: name)
-        }
-        if let token, !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
-
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch let error as URLError {
-            if error.code == .cancelled { throw NuiError.cancelled }
-            if error.code == .timedOut { throw NuiError.timeout("The server did not respond in time.") }
-            throw NuiError.network("The attachment could not be downloaded.")
-        } catch {
-            throw NuiError.network("The attachment could not be downloaded.")
-        }
-
-        guard let http = response as? HTTPURLResponse else {
-            throw NuiError.decoding("The server returned a non-HTTP response.")
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            if http.statusCode == 401 || http.statusCode == 403 {
-                throw NuiError.unauthenticated("The server rejected this account.")
+        func makeDownloadRequest(token: String) -> URLRequest {
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.timeoutInterval = 120
+            request.setValue("*/*", forHTTPHeaderField: "Accept")
+            for (name, value) in customHeaders {
+                request.setValue(value, forHTTPHeaderField: name)
             }
-            throw NuiError.remote(
-                "The attachment could not be downloaded.",
-                code: http.statusCode
-            )
+            if !token.isEmpty {
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+            return request
         }
-        return data
+
+        var downloadToken = try await ensureFreshToken()
+        func load(token: String) async throws -> (Data, HTTPURLResponse) {
+            let data: Data
+            let response: URLResponse
+            do {
+                (data, response) = try await session.data(for: makeDownloadRequest(token: token))
+            } catch let error as URLError {
+                if error.code == .cancelled { throw NuiError.cancelled }
+                if error.code == .timedOut { throw NuiError.timeout("The server did not respond in time.") }
+                throw NuiError.network("The attachment could not be downloaded.")
+            } catch {
+                throw NuiError.network("The attachment could not be downloaded.")
+            }
+            guard let http = response as? HTTPURLResponse else {
+                throw NuiError.decoding("The server returned a non-HTTP response.")
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                if http.statusCode == 401 || http.statusCode == 403 {
+                    throw NuiError.unauthenticated("The server rejected this account.")
+                }
+                throw NuiError.remote(
+                    "The attachment could not be downloaded.",
+                    code: http.statusCode
+                )
+            }
+            return (data, http)
+        }
+        do {
+            return try await load(token: downloadToken).0
+        } catch let error as NuiError where error.isAuthenticationRejection {
+            if let refreshed = try? await refreshSession(failedToken: downloadToken) {
+                downloadToken = refreshed.token
+                return try await load(token: downloadToken).0
+            }
+            throw error
+        }
     }
 
     public func waitForFileProcessing(id: String) async throws {
@@ -683,11 +867,31 @@ public final class OpenWebUIClient: Sendable {
         body: Data? = nil,
         bearerToken: String?
     ) async throws -> (data: Data, response: HTTPURLResponse) {
+        try await performRequest(
+            path: path,
+            method: method,
+            body: body,
+            bearerToken: bearerToken,
+            allowRefresh: true
+        )
+    }
+
+    private func performRequest(
+        path: String,
+        method: String,
+        body: Data?,
+        bearerToken: String?,
+        allowRefresh: Bool
+    ) async throws -> (data: Data, response: HTTPURLResponse) {
+        var effectiveToken = bearerToken
+        if allowRefresh, let bearerToken, !bearerToken.isEmpty {
+            effectiveToken = try await ensureFreshToken()
+        }
         let request = try makeRequest(
             path: path,
             method: method,
             body: body,
-            bearerToken: bearerToken
+            bearerToken: effectiveToken
         )
         let data: Data
         let response: URLResponse
@@ -705,6 +909,16 @@ public final class OpenWebUIClient: Sendable {
             throw NuiError.decoding("The server returned a non-HTTP response.")
         }
         guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401, allowRefresh, let effectiveToken,
+               let refreshed = try? await refreshSession(failedToken: effectiveToken) {
+                return try await performRequest(
+                    path: path,
+                    method: method,
+                    body: body,
+                    bearerToken: refreshed.token,
+                    allowRefresh: false
+                )
+            }
             let detail = (try? JSONDecoder.nui.decode(JSONValue.self, from: data))?["detail"]?.stringValue
             if http.statusCode == 401 || http.statusCode == 403 {
                 throw NuiError.unauthenticated(detail ?? "The server rejected this account.")
@@ -927,6 +1141,19 @@ private struct ChatCompletionBody: Codable {
 private struct SignInBody: Codable {
     let email: String
     let password: String
+}
+
+private struct NativeSessionResponse: Codable {
+    let token: String
+    let refresh_token: String?
+    let expires_at: Int64?
+    let refresh_expires_at: Int64?
+    let session_id: String?
+
+    var refreshToken: String? { refresh_token }
+    var expiresAt: Int64? { expires_at }
+    var refreshExpiresAt: Int64? { refresh_expires_at }
+    var sessionID: String? { session_id }
 }
 
 private struct SignInResponse: Codable {

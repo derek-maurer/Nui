@@ -40,6 +40,14 @@ struct MacConversationSidebar: View {
 
     private let folderLimit = 6
 
+    private static func compactCount(_ count: Int) -> String {
+        if count >= 1_000 {
+            let value = Double(count) / 1_000
+            return String(format: "%.1fk", value)
+        }
+        return "\(count)"
+    }
+
     var body: some View {
         @Bindable var model = model
 
@@ -304,7 +312,8 @@ struct MacConversationSidebar: View {
                     navRow(
                         folder.name,
                         systemImage: "folder",
-                        identifier: "sidebar.folder.\(folder.id)"
+                        identifier: "sidebar.folder.\(folder.id)",
+                        unreadCount: folder.unreadCount
                     ) {
                         onOpenFolder(folder)
                     }
@@ -320,6 +329,7 @@ struct MacConversationSidebar: View {
         systemImage: String,
         identifier: String,
         isActive: Bool = false,
+        unreadCount: Int = 0,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -332,6 +342,18 @@ struct MacConversationSidebar: View {
                     .lineLimit(1)
                     .layoutPriority(1)
                 Spacer(minLength: 0)
+                if unreadCount > 0 {
+                    Text(Self.compactCount(unreadCount))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(NuiColors.accentText)
+                        .padding(.horizontal, 5)
+                        .frame(minWidth: 16, minHeight: 16)
+                        .background(
+                            NuiColors.accentSoft,
+                            in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        )
+                        .accessibilityLabel("\(unreadCount) unread")
+                }
             }
             .foregroundStyle(isActive ? NuiColors.macSidebarText : NuiColors.macSidebarTextMuted)
             .padding(.horizontal, 10)
@@ -490,18 +512,32 @@ struct MacConversationSidebar: View {
             Button {
                 onOpenConversation(conversation)
             } label: {
-                Text(conversation.title.isEmpty ? "New Chat" : conversation.title)
-                    .font(.system(size: 13))
-                    .foregroundStyle(
-                        isActive
-                            ? NuiColors.macSidebarText
-                            : NuiColors.macSidebarText.opacity(0.92)
-                    )
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                HStack(spacing: 6) {
+                    if conversation.active {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(NuiColors.accent)
+                            .accessibilityLabel("Generating")
+                    } else if conversation.isUnread && !isActive {
+                        Circle()
+                            .fill(NuiColors.accent)
+                            .frame(width: 6, height: 6)
+                            .accessibilityLabel("Unread")
+                    }
+                    Text(conversation.title.isEmpty ? "New Chat" : conversation.title)
+                        .font(.system(size: 13))
+                        .foregroundStyle(
+                            isActive
+                                ? NuiColors.macSidebarText
+                                : NuiColors.macSidebarText.opacity(0.92)
+                        )
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .layoutPriority(1)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 

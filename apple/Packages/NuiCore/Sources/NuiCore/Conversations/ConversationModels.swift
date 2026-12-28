@@ -9,6 +9,17 @@ public struct ConversationSummary: Codable, Identifiable, Sendable, Equatable {
     public var folderID: String?
     public var pinned: Bool
     public var archived: Bool
+    /// Epoch seconds of the last time the user viewed this chat, matching
+    /// Open WebUI's `Chat.last_read_at`.
+    public var lastReadAt: Int64?
+    /// True while the server has an active generation task for this chat.
+    public var active: Bool
+
+    public var isUnread: Bool {
+        guard !active else { return false }
+        guard let lastReadAt else { return true }
+        return updatedAt > lastReadAt
+    }
 
     public init(
         id: String,
@@ -18,7 +29,9 @@ public struct ConversationSummary: Codable, Identifiable, Sendable, Equatable {
         model: String? = nil,
         folderID: String? = nil,
         pinned: Bool = false,
-        archived: Bool = false
+        archived: Bool = false,
+        lastReadAt: Int64? = nil,
+        active: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -28,13 +41,20 @@ public struct ConversationSummary: Codable, Identifiable, Sendable, Equatable {
         self.folderID = folderID
         self.pinned = pinned
         self.archived = archived
+        self.lastReadAt = lastReadAt
+        self.active = active
+    }
+
+    public mutating func markRead(at timestamp: Int64) {
+        lastReadAt = max(lastReadAt ?? 0, timestamp)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, pinned, archived
+        case id, title, pinned, archived, active
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case folderID = "folder_id"
+        case lastReadAt = "last_read_at"
     }
 
     public init(from decoder: Decoder) throws {
@@ -46,6 +66,8 @@ public struct ConversationSummary: Codable, Identifiable, Sendable, Equatable {
         folderID = try container.decodeIfPresent(String.self, forKey: .folderID)
         pinned = try container.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
         archived = try container.decodeIfPresent(Bool.self, forKey: .archived) ?? false
+        lastReadAt = try container.decodeIfPresent(Int64.self, forKey: .lastReadAt)
+        active = try container.decodeIfPresent(Bool.self, forKey: .active) ?? false
         model = nil
     }
 
@@ -58,6 +80,8 @@ public struct ConversationSummary: Codable, Identifiable, Sendable, Equatable {
         try container.encodeIfPresent(folderID, forKey: .folderID)
         try container.encode(pinned, forKey: .pinned)
         try container.encode(archived, forKey: .archived)
+        try container.encodeIfPresent(lastReadAt, forKey: .lastReadAt)
+        try container.encode(active, forKey: .active)
     }
 }
 

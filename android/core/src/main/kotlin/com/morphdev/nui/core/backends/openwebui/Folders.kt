@@ -36,6 +36,9 @@ data class Folder(
     val createdAt: Long = 0,
     @SerialName("updated_at")
     val updatedAt: Long = 0,
+    /** Server-computed unread chat count, including nested folders. */
+    @SerialName("unread_count")
+    val unreadCount: Int = 0,
 )
 
 suspend fun OpenWebUIClient.listFolders(): List<Folder> {
@@ -156,6 +159,10 @@ suspend fun OpenWebUIClient.conversationsInFolder(id: String): List<Conversation
                 ?.toLongOrNull() ?: 0,
             pinned = objectValue["pinned"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false,
             folderId = objectValue["folder_id"]?.jsonPrimitive?.contentOrNull ?: id,
+            lastReadAt = objectValue["last_read_at"]?.jsonPrimitive?.contentOrNull
+                ?.toLongOrNull(),
+            active = objectValue["active"]?.jsonPrimitive?.contentOrNull?.toBoolean()
+                ?: false,
         )
     }
 }

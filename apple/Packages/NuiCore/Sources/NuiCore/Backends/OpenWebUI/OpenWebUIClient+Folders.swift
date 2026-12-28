@@ -108,7 +108,9 @@ public extension OpenWebUIClient {
                 model: models.first,
                 folderID: object["folder_id"]?.stringValue ?? id,
                 pinned: object["pinned"]?.boolValue ?? false,
-                archived: object["archived"]?.boolValue ?? false
+                archived: object["archived"]?.boolValue ?? false,
+                lastReadAt: object["last_read_at"]?.intValue,
+                active: object["active"]?.boolValue ?? false
             )
         }
     }

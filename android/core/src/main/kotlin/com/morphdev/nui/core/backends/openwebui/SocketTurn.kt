@@ -182,7 +182,7 @@ suspend fun OpenWebUIClient.startSocketTurn(
     toolIds: List<String> = emptyList(),
     params: JsonObject = buildJsonObject { },
 ): SocketTurn {
-    val bearer = token ?: throw NuiError.Unauthenticated("Sign in before starting a turn.")
+    val bearer = ensureFreshToken()
     val socket = socketFactory(baseUrl, bearer, headers)
     try {
         socket.connect()
@@ -598,6 +598,10 @@ suspend fun OpenWebUIClient.listConversations(page: Int = 1): List<ConversationS
             pinned = objectValue["pinned"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false,
             archived = objectValue["archived"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false,
             folderId = objectValue["folder_id"]?.jsonPrimitive?.contentOrNull,
+            lastReadAt = objectValue["last_read_at"]?.jsonPrimitive?.contentOrNull
+                ?.toLongOrNull(),
+            active = objectValue["active"]?.jsonPrimitive?.contentOrNull?.toBoolean()
+                ?: false,
         )
     }
 }
@@ -622,6 +626,10 @@ suspend fun OpenWebUIClient.listArchivedConversations(): List<ConversationSummar
             pinned = objectValue["pinned"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false,
             archived = true,
             folderId = objectValue["folder_id"]?.jsonPrimitive?.contentOrNull,
+            lastReadAt = objectValue["last_read_at"]?.jsonPrimitive?.contentOrNull
+                ?.toLongOrNull(),
+            active = objectValue["active"]?.jsonPrimitive?.contentOrNull?.toBoolean()
+                ?: false,
         )
     }
 }

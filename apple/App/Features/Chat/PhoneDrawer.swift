@@ -26,6 +26,14 @@ struct ConversationDrawer: View {
     private let folderLimit = 3
     private static let footerClearance: CGFloat = 88
 
+    private static func compactCount(_ count: Int) -> String {
+        if count >= 1_000 {
+            let value = Double(count) / 1_000
+            return String(format: "%.1fk", value)
+        }
+        return "\(count)"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -247,6 +255,18 @@ struct ConversationDrawer: View {
                         .foregroundStyle(NuiColors.text)
                         .lineLimit(1)
                     Spacer(minLength: 4)
+                    if folder.unreadCount > 0 {
+                        Text(Self.compactCount(folder.unreadCount))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(NuiColors.accentText)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(
+                                NuiColors.accentSoft,
+                                in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            )
+                            .accessibilityLabel("\(folder.unreadCount) unread")
+                    }
                     if !conversations.isEmpty {
                         Text("\(conversations.count)")
                             .font(.system(size: 12, weight: .medium))
@@ -369,6 +389,17 @@ struct ConversationDrawer: View {
             onOpenConversation(conversation)
         } label: {
             HStack(spacing: 8) {
+                if conversation.active {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(NuiColors.accent)
+                        .accessibilityLabel("Generating")
+                } else if conversation.isUnread && !isActive {
+                    Circle()
+                        .fill(NuiColors.accent)
+                        .frame(width: 6, height: 6)
+                        .accessibilityLabel("Unread")
+                }
                 Text(conversation.title.isEmpty ? "New Chat" : conversation.title)
                     .font(.system(size: indented ? 14 : 15))
                     .foregroundStyle(isActive ? NuiColors.text : NuiColors.text.opacity(0.94))

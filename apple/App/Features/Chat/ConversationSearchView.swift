@@ -151,6 +151,17 @@ struct ConversationSearchView: View {
             dismiss()
         } label: {
             HStack(spacing: 10) {
+                if conversation.active {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(NuiColors.accent)
+                        .accessibilityLabel("Generating")
+                } else if conversation.isUnread && model.activeConversationID != conversation.id {
+                    Circle()
+                        .fill(NuiColors.accent)
+                        .frame(width: 6, height: 6)
+                        .accessibilityLabel("Unread")
+                }
                 Image(systemName: conversation.pinned ? "pin.fill" : "bubble.left")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(NuiColors.textFaint)

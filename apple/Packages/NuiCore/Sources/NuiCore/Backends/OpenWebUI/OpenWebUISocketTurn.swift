@@ -323,7 +323,7 @@ public extension OpenWebUIClient {
         toolIDs: [String] = [],
         params: JSONObject = [:]
     ) async throws -> OpenWebUISocketTurn {
-        let socket = try makeSocketClient()
+        let socket = try await makeSocketClient()
         try await socket.connect()
         guard let sessionID = await socket.sessionID else {
             throw NuiError.remote("Socket.IO did not provide a session identifier.", code: nil)

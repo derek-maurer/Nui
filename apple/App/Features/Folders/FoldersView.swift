@@ -62,6 +62,21 @@ struct FoldersView: View {
                                         .foregroundStyle(NuiColors.textFaint)
                                 }
                                 Spacer()
+                                if folder.unreadCount > 0 {
+                                    Text("\(folder.unreadCount)")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(NuiColors.accentText)
+                                        .padding(.horizontal, 5)
+                                        .frame(minWidth: 16, minHeight: 16)
+                                        .background(
+                                            NuiColors.accentSoft,
+                                            in: RoundedRectangle(
+                                                cornerRadius: 5,
+                                                style: .continuous
+                                            )
+                                        )
+                                        .accessibilityLabel("\(folder.unreadCount) unread")
+                                }
                             }
                             .padding(.vertical, 2)
                         }

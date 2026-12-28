@@ -50,6 +50,16 @@ public struct Folder: Codable, Identifiable, Sendable, Equatable {
     public var updatedAt: Int64
     public var extra: JSONObject
 
+    /// Server-computed unread chat count for this folder (including nested
+    /// folders), returned by the folders API and socket events.
+    public var unreadCount: Int {
+        extra["unread_count"]?.intValue.map(Int.init) ?? 0
+    }
+
+    public mutating func setUnreadCount(_ count: Int) {
+        extra["unread_count"] = .number(Decimal(max(0, count)))
+    }
+
     public init(
         id: String,
         name: String,
