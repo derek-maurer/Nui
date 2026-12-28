@@ -2479,6 +2479,10 @@ final class AppModel {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("--workspace-demo") {
             applySnapshotDemo()
+            if let index = arguments.firstIndex(of: "--voice-demo"),
+               arguments.indices.contains(index + 1) {
+                startVoiceDemo(arguments[index + 1])
+            }
             return
         }
         if arguments.contains("--empty-demo") {

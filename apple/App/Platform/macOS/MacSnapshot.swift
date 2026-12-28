@@ -46,6 +46,18 @@ enum MacSnapshot {
             model.applySnapshotDemo()
             model.readAloud.applySnapshotState()
         }
+        if screen == "voice" {
+            model.applySnapshotDemo()
+            model.startVoiceDemo("standard_speaking")
+        }
+        if screen == "realtime-voice" {
+            model.applySnapshotDemo()
+            model.startVoiceDemo("realtime_speaking")
+        }
+        if screen == "hold" {
+            model.applySnapshotDemo()
+            model.startNewChat()
+        }
         if screen == "status" {
             model.applyStatusSnapshotDemo()
         }

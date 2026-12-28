@@ -31,9 +31,13 @@ platforms and Kotlin/Compose for Android.
 | --- | --- |
 | <img src="assets/screenshots/macos-attachments-dark.png" width="440" alt="Attachments"> | <img src="assets/screenshots/macos-read-aloud-dark.png" width="440" alt="Read aloud"> |
 
-| Settings | New connection |
+| Voice mode | Settings |
 | --- | --- |
-| <img src="assets/screenshots/macos-settings-dark.png" width="290" alt="Settings"> | <img src="assets/screenshots/macos-connection-light.png" width="380" alt="New connection"> |
+| <img src="assets/screenshots/macos-voice-mode-dark.png" width="440" alt="Hands-free voice mode"> | <img src="assets/screenshots/macos-settings-dark.png" width="290" alt="Settings"> |
+
+| New connection |
+| --- |
+| <img src="assets/screenshots/macos-connection-light.png" width="380" alt="New connection"> |
 
 ### iPhone and iPad
 
@@ -41,12 +45,19 @@ platforms and Kotlin/Compose for Android.
 | --- | --- | --- |
 | <img src="assets/screenshots/iphone-workspace-dark.png" width="220" alt="iPhone, dark"> | <img src="assets/screenshots/iphone-workspace-light.png" width="220" alt="iPhone, light"> | <img src="assets/screenshots/ipad-workspace-dark.png" width="330" alt="iPad"> |
 
+| Voice mode | Hold to send & speak |
+| --- | --- |
+| <img src="assets/screenshots/iphone-voice-mode-dark.png" width="230" alt="Hands-free voice mode on iPhone"> | <img src="assets/screenshots/iphone-hold-to-send-speak-dark.png" width="230" alt="Hold-to-talk dictation with Send and Send & speak actions"> |
+
 ## Features
 
 **Backends**
 
-- Open WebUI: password sign-in, session validation, model discovery, and Socket.IO
-  with an SSE fallback for streaming turns
+- Open WebUI: password sign-in, renewable native sessions that refresh
+  automatically, model discovery, and Socket.IO with an SSE fallback for
+  streaming turns
+- Open WebUI read-state sync: unread dots, folder unread badges, active-turn
+  indicators, and mark-as-read updates shared live with the website
 - Hermes Responses and the Hermes Desktop Gateway: contract/status discovery,
   ticket or token auth, JSON-RPC sessions, reconnect and resume, jobs, and MCP
 - OpenAI-compatible servers, OpenRouter, and Ollama, including native NDJSON
@@ -63,24 +74,39 @@ platforms and Kotlin/Compose for Android.
 - Image and document attachments, clipboard paste, inline thumbnails, and upload
 - Stop, retry, queued sends, AskUser cards, and tool-approval cards
 - Conversation search, pin, rename, clone, archive, share, delete, and folders
+- Synced unread dots and folder unread-count badges matching the website, with
+  primary-accent indicators and live updates from other sessions
 - Notes with autosave, pinning, and Markdown preview
 - Automations with schedules, destinations, and run history
 
 **Voice**
 
-- On-device and server speech recognition, server and device read-aloud
-- Hands-free listen → chat → speak → rearm loop with mute, pause, and stop
-- Realtime voice calls with a 24 kHz PCM bridge, call UI, and a Live Activity
-- Animated dictation scope driven by input level
+- Hold-to-talk dictation with live streaming transcript, dot-matrix waveform,
+  and floating **Send** and **Send & speak** actions above the mic
+- **Send & speak** speaks the reply once without changing the saved auto-speak
+  preference; quick-tap dictation keeps the toggle bar with stop, cancel, and
+  send
+- On-device and server speech recognition, plus Open WebUI server TTS and
+  on-device read-aloud
+- Unified read-aloud playback with chunked streaming, floating pause/resume/stop
+  controls, Now Playing, and lock-screen remote controls
+- Hands-free voice mode with the listen → chat → speak → rearm loop, status pill,
+  waveform field, mute, interrupt, retry, and end controls
+- Realtime voice calls with a 24 kHz PCM bridge, call dock, tool-approval handoff,
+  minimize/restore, and an iOS Live Activity
+- Animated dictation scope driven by input level, with optional auto-speak for
+  dictation replies
 
 **Platform**
 
-- Apple: macOS, iOS, iPadOS, iPhone Duo; Share Extension, widgets, App Intents,
-  deep links, and an Option-Space Quick Chat panel
+- Apple: macOS, iOS, iPadOS, iPhone Duo; Share Extension, home-screen and
+  Lock Screen widgets, App Intents, deep links, Live Activities, and an
+  Option-Space Quick Chat panel
 - Android: Material 3 adaptive shell, share intents, launcher shortcuts, a voice
-  tile, and a floating two-row composer
+  tile, and a floating two-row composer with matching voice and dictation flows
 - Keychain/Keystore credential storage with redacted logs
 - Light and dark appearance, adjustable text size, and accessibility labels
+  across the voice, dictation, and conversation-list controls
 
 ## Usage
 

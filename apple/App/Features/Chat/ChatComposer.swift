@@ -215,6 +215,9 @@ struct ChatComposer: View {
             }
             dictation.prepare()
             focusComposerForNewChat()
+            #if DEBUG
+            runHoldDemoIfRequested()
+            #endif
         }
         .onDisappear {
             if holdActive || holdFinishing {
@@ -822,6 +825,38 @@ struct ChatComposer: View {
             composerFocused = true
         }
     }
+
+    #if DEBUG
+    /// Deterministic press-and-hold state for the snapshot harness, driven by
+    /// `--hold-demo send|sendAndSpeak` alongside `--dictation-replay`.
+    private func runHoldDemoIfRequested() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "--hold-demo"),
+              arguments.indices.contains(index + 1)
+        else { return }
+        let target: DictationGestureTarget = arguments[index + 1] == "send"
+            ? .send
+            : .sendAndSpeak
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !holdActive, !holdFinishing, !dictation.isActive else { return }
+            beginHold()
+            try? await Task.sleep(for: .milliseconds(700))
+            guard holdActive, !holdFinishing else { return }
+            micMoved = true
+            holdTarget = target
+            micDragTranslation = target == .send
+                ? CGSize(
+                    width: DictationGesture.sendTargetOffsetX,
+                    height: DictationGesture.sendTargetOffsetY
+                )
+                : CGSize(
+                    width: DictationGesture.sendAndSpeakTargetOffsetX,
+                    height: DictationGesture.sendAndSpeakTargetOffsetY
+                )
+        }
+    }
+    #endif
 
     private func beginHold() {
         guard !holdActive, !holdFinishing, !dictation.isActive else { return }

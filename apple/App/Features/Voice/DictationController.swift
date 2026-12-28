@@ -148,7 +148,7 @@ final class DictationController {
         onLevel: @escaping (Double) -> Void,
         onFailure: @escaping (String) -> Void
     ) -> any DictationSession {
-        #if targetEnvironment(simulator)
+        #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--dictation-replay") {
             return ReplayDictationSession(
                 onPartial: onPartial,
@@ -935,7 +935,7 @@ private final class LegacyDictationSession: DictationSession {
 
 // MARK: - Simulator replay
 
-#if targetEnvironment(simulator)
+#if DEBUG
 @MainActor
 private final class ReplayDictationSession: DictationSession {
     private let onPartial: (String) -> Void
