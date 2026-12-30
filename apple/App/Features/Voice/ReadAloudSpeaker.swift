@@ -513,9 +513,12 @@ final class ReadAloudSpeaker {
 
     #if DEBUG
     /// Seeds the banner for screenshot verification without playing audio.
-    func applySnapshotState(title: String = "A full reply read aloud") {
+    func applySnapshotState(
+        title: String = "A full reply read aloud",
+        id: String = "read-aloud-demo"
+    ) {
         self.title = title
-        activeID = "read-aloud-demo"
+        activeID = id
         isSpeaking = true
         isPreparing = false
         isPaused = false

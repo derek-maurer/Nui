@@ -25,6 +25,9 @@ struct DictationScopeView: View {
     /// Voice mode uses the warm trace for the user and the cool pearl trace for
     /// the assistant; dictation draws both traces in the warm palette.
     var useAgentPalette: Bool = false
+    /// Overrides the scene-phase pause for panels hosted outside a SwiftUI
+    /// scene (the push-to-talk overlay animates while Nui is inactive).
+    var isPausedOverride: Bool? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -35,7 +38,7 @@ struct DictationScopeView: View {
             DotScopeRepresentable(
                 insets: SIMD2(leadingInset, trailingInset),
                 isStill: reduceMotion,
-                isPaused: scenePhase != .active,
+                isPaused: isPausedOverride ?? (scenePhase != .active),
                 isDark: colorScheme == .dark,
                 youLevel: youLevel,
                 agentLevel: agentLevel,

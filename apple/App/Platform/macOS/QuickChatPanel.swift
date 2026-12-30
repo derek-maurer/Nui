@@ -1,14 +1,33 @@
 #if os(macOS)
 import AppKit
+import NuiCore
 import SwiftUI
 
 @MainActor
 final class NuiAppDelegate: NSObject, NSApplicationDelegate {
     private let quickChat = QuickChatPanelController()
     private let hotkey = GlobalHotkey()
+    private let voiceHotkeys = GlobalVoiceHotkeyMonitor()
+    private var pushToTalk: PushToTalkController?
+    private var observers: [NSObjectProtocol] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        hotkey.register(QuickChatHotkey.saved)
+        let controller = PushToTalkController(model: AppModel.shared)
+        pushToTalk = controller
+        voiceHotkeys.onPress = { [weak controller] kind in
+            controller?.press(kind)
+        }
+        voiceHotkeys.onRelease = { [weak controller] kind in
+            controller?.release(kind)
+        }
+        voiceHotkeys.onEscape = { [weak controller] in
+            controller?.handleEscape()
+        }
+        voiceHotkeys.isCapturingEscape = { [weak controller] in
+            controller?.isOverlayVisible ?? false
+        }
+        applyHotkeyConfiguration()
+
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(toggleQuickChat),
@@ -21,6 +40,17 @@ final class NuiAppDelegate: NSObject, NSApplicationDelegate {
             name: .nuiQuickChatHotkeyChanged,
             object: nil
         )
+        // Accessibility / Input Monitoring grants take effect without a
+        // relaunch; reinstall the global monitors when Nui becomes active.
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.voiceHotkeys.reinstallMonitors()
+            }
+        })
     }
 
     @objc private func toggleQuickChat() {
@@ -28,7 +58,19 @@ final class NuiAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quickChatHotkeyChanged() {
-        hotkey.register(QuickChatHotkey.saved)
+        applyHotkeyConfiguration()
+    }
+
+    private func applyHotkeyConfiguration() {
+        let quickChatChord = QuickChatHotkey.saved
+        let talk = PushToTalkHotkey.savedTalk
+        let speak = PushToTalkHotkey.savedSpeak
+        hotkey.register(
+            quickChatChord,
+            enabled: !quickChatChord.conflicts(with: talk)
+        )
+        voiceHotkeys.configure(talk: talk, speak: speak)
+        pushToTalk?.updateHotkeys(talk: talk, speak: speak)
     }
 }
 

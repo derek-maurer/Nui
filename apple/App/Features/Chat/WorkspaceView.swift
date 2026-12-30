@@ -92,6 +92,14 @@ struct WorkspaceView: View {
     }
     #endif
 
+    private func openSettings() {
+        #if os(macOS)
+        MacSettingsWindowController.shared.show()
+        #else
+        settingsPresented = true
+        #endif
+    }
+
     var body: some View {
         GeometryReader { geometry in
             #if os(iOS)
@@ -362,7 +370,7 @@ struct WorkspaceView: View {
                         closeDrawer()
                     },
                     onSettings: {
-                        settingsPresented = true
+                        openSettings()
                         closeDrawer()
                     },
                     onSearch: {
@@ -387,7 +395,7 @@ struct WorkspaceView: View {
                 searchPresented = true
             }
             .onReceive(NotificationCenter.default.publisher(for: .nuiOpenSettings)) { _ in
-                settingsPresented = true
+                openSettings()
             }
             .onReceive(NotificationCenter.default.publisher(for: .nuiToggleSidebar)) { _ in
                 if drawerOpen {
@@ -481,7 +489,7 @@ struct WorkspaceView: View {
                     folderToOpen = folder
                 },
                 onAutomations: { macDestination = .automations },
-                onSettings: { settingsPresented = true },
+                onSettings: { openSettings() },
                 onToggleSidebar: {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
@@ -507,7 +515,7 @@ struct WorkspaceView: View {
                 onNotes: { notesPresented = true },
                 onFolders: { foldersPresented = true },
                 onAutomations: { automationsPresented = true },
-                onSettings: { settingsPresented = true },
+                onSettings: { openSettings() },
                 onSearch: { searchPresented = true }
             )
             .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 400)
@@ -542,7 +550,7 @@ struct WorkspaceView: View {
                         }
                         if columnVisibility == .detailOnly {
                             Button {
-                                settingsPresented = true
+                                openSettings()
                             } label: {
                                 Label("Settings", systemImage: "gearshape")
                             }
@@ -562,7 +570,7 @@ struct WorkspaceView: View {
             SettingsView()
         }
         .onReceive(NotificationCenter.default.publisher(for: .nuiOpenSettings)) { _ in
-            settingsPresented = true
+            openSettings()
         }
         .onReceive(NotificationCenter.default.publisher(for: .nuiToggleSidebar)) { _ in
             columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly

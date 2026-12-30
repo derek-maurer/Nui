@@ -112,6 +112,9 @@ enum MacSnapshot {
                 appearance: value(after: "--snapshot-appearance", in: arguments)
             )
         }
+        if screen == "settings-sheet" {
+            model.applySnapshotDemo()
+        }
         #endif
 
         log("requested \(path) screen=\(screen)")
@@ -141,6 +144,45 @@ enum MacSnapshot {
                 NotificationCenter.default.post(name: .nuiNewAutomation, object: nil)
             }
         }
+        if screen == "settings-sheet" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
+                NotificationCenter.default.post(
+                    name: .nuiOpenSettings,
+                    object: nil
+                )
+            }
+        }
+        #if DEBUG
+        if screen.hasPrefix("ptt-") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                let controller = PushToTalkController.sharedInstance
+                switch screen {
+                case "ptt-listening":
+                    controller?.debugShowListening(kind: .talk)
+                case "ptt-listening-speak":
+                    controller?.debugShowListening(kind: .speak)
+                case "ptt-reply":
+                    let id = model.applyPushToTalkSnapshotDemo(speaking: false)
+                    controller?.debugShowReply(
+                        kind: .talk,
+                        messageID: id,
+                        userText: "How does streaming speech know when to start"
+                    )
+                case "ptt-speaking":
+                    let id = model.applyPushToTalkSnapshotDemo(speaking: true)
+                    controller?.debugShowReply(
+                        kind: .speak,
+                        messageID: id,
+                        userText: "How does streaming speech know when to start"
+                    )
+                case "ptt-notice":
+                    controller?.debugShowNotice("No speech heard")
+                default:
+                    break
+                }
+            }
+        }
+        #endif
         if screen == "workspace-search" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 NotificationCenter.default.post(
@@ -319,12 +361,27 @@ enum MacSnapshot {
         if screen != "connection", attempt == 30, !NSApp.windows.contains(where: { $0.isVisible }) {
             showFallbackWindow(model: model)
         }
+        #if DEBUG
+        let pttTarget: NSWindow? = screen.hasPrefix("ptt-")
+            ? PushToTalkController.sharedInstance?.debugPanelWindow
+            : nil
+        #else
+        let pttTarget: NSWindow? = nil
+        #endif
         let target: NSWindow? = if screen == "connection" {
             editorWindow
         } else if screen == "model-picker" {
             _pickerWindow
         } else if screen == "settings" {
             _settingsWindow
+        } else if screen.hasPrefix("ptt-") {
+            pttTarget
+        } else if screen == "settings-sheet" {
+            #if DEBUG
+            MacSettingsWindowController.shared.debugWindow
+            #else
+            nil
+            #endif
         } else if screen == "folder-detail" {
             // Sheets are separate windows; the main window is only dimmed.
             NSApp.windows.first {

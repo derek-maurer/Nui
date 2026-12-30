@@ -4251,6 +4251,45 @@ final class AppModel {
         pendingAttachments.removeAll { $0.id == id }
     }
 
+    /// Sends a message from a quick-chat surface (the macOS Quick Chat HUD or
+    /// global push-to-talk): carries over the Quick Chat turn options
+    /// (model, web search, tools, folder, staged attachments), starts a fresh
+    /// chat, and sends immediately. Returns the assistant message id when a
+    /// turn started, or nil when the model cannot send right now.
+    @discardableResult
+    func sendQuickChatMessage(
+        _ text: String,
+        autoSpeakReply: Bool = false
+    ) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isAuthenticated,
+              selectedModel != nil,
+              !trimmed.isEmpty || !pendingAttachments.isEmpty
+        else {
+            return nil
+        }
+        let attachments = pendingAttachments
+        let webSearch = webSearchEnabled
+        let tools = selectedToolIDs
+        let modelID = selectedModelID
+        let folderID = composerFolderID
+
+        startNewChat()
+
+        if let modelID, models.contains(where: { $0.id == modelID }) {
+            selectedModelID = modelID
+        }
+        webSearchEnabled = webSearch
+        selectedToolIDs = tools
+        composerFolderID = folderID
+        for attachment in attachments {
+            addAttachment(attachment)
+        }
+        composerText = trimmed
+        sendMessage(autoSpeakDictationReply: autoSpeakReply)
+        return chat?.messages.last(where: { $0.role == "assistant" })?.id
+    }
+
     func sendMessage(
         sourceFrame: CGRect? = nil,
         autoSpeakDictationReply: Bool = false
@@ -6089,6 +6128,53 @@ final class AppModel {
     #endif
 
     #if DEBUG
+    /// Seeds a finished push-to-talk turn so the macOS overlay snapshots can
+    /// be captured without a server or microphone.
+    func applyPushToTalkSnapshotDemo(speaking: Bool) -> String {
+        applySnapshotDemo()
+        startNewChat()
+        let now = Int64(Date().timeIntervalSince1970)
+        let userID = "ptt-user-demo"
+        let assistantID = "ptt-assistant-demo"
+        let reply = """
+        Streaming speech starts early. As soon as the first sentence is complete, it goes to voice while the rest of the reply is still arriving. Hold the hotkey again to interrupt, or press Esc to stop talking.
+        """
+        chat = ChatSnapshot(
+            conversationID: "ptt-demo",
+            title: "Push to talk",
+            models: [selectedModelID ?? "gpt-4o"],
+            messages: [
+                ChatMessage(
+                    id: userID,
+                    role: "user",
+                    content: "How does streaming speech know when to start",
+                    parentID: nil,
+                    timestamp: now,
+                    model: selectedModelID,
+                    done: true,
+                    raw: [:]
+                ),
+                ChatMessage(
+                    id: assistantID,
+                    role: "assistant",
+                    content: reply,
+                    parentID: userID,
+                    timestamp: now,
+                    model: selectedModelID,
+                    done: true,
+                    raw: [:]
+                )
+            ]
+        )
+        if speaking {
+            readAloud.applySnapshotState(
+                title: "Streaming speech",
+                id: assistantID
+            )
+        }
+        return assistantID
+    }
+
     func applyErrorSnapshotDemo() {
         guard var current = chat else { return }
         let now = Int64(Date().timeIntervalSince1970)

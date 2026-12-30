@@ -347,26 +347,9 @@ struct QuickChatView: View {
 
     private func submit() {
         guard canSubmit else { return }
-        let attachments = model.pendingAttachments
-        let webSearch = model.webSearchEnabled
-        let tools = model.selectedToolIDs
-        let modelID = model.selectedModelID
-        let folderID = model.composerFolderID
-
-        model.startNewChat()
-
-        if let modelID, model.models.contains(where: { $0.id == modelID }) {
-            model.selectedModelID = modelID
-        }
-        model.webSearchEnabled = webSearch
-        model.selectedToolIDs = tools
-        model.composerFolderID = folderID
-        for attachment in attachments {
-            model.addAttachment(attachment)
-        }
-        model.composerText = text
-        model.sendMessage()
+        let draft = text
         text = ""
+        model.sendQuickChatMessage(draft)
         onSubmit()
     }
 

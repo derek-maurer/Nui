@@ -1,8 +1,12 @@
 import AVFoundation
 import NuiCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 struct SettingsView: View {
+    var onClose: (() -> Void)? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -10,6 +14,11 @@ struct SettingsView: View {
     #if os(macOS)
     @AppStorage(QuickChatHotkey.storageKey, store: NuiPreferences.defaults)
     private var quickChatHotkey = QuickChatHotkey.optionSpace.rawValue
+    @AppStorage(PushToTalkHotkey.talkStorageKey, store: NuiPreferences.defaults)
+    private var pushToTalkHotkey = PushToTalkHotkey.controlSpace.rawValue
+    @AppStorage(PushToTalkHotkey.speakStorageKey, store: NuiPreferences.defaults)
+    private var pushToTalkSpeakHotkey = PushToTalkHotkey.shiftControlSpace.rawValue
+    @State private var hotkeyPermissionGranted = GlobalHotkeyPermission.hasAccess
     #endif
 
     @State private var removeConfirmation = false
@@ -137,6 +146,84 @@ struct SettingsView: View {
                             }
                         }
                     }
+
+                    #if os(macOS)
+                    NuiSettingsCard("Quick Chat & Voice") {
+                        NuiSettingsRow {
+                            HStack {
+                                Text("Quick Chat")
+                                Spacer(minLength: 12)
+                                Picker("Quick Chat hotkey", selection: $quickChatHotkey) {
+                                    ForEach(quickChatHotkeyOptions) { hotkey in
+                                        Text(hotkey.title).tag(hotkey.rawValue)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .frame(width: 180)
+                                .accessibilityIdentifier("settings.quickChatHotkey")
+                                .onChange(of: quickChatHotkey) {
+                                    postHotkeysChanged()
+                                }
+                            }
+                        }
+                        Text("Press once to toggle the Quick Chat bar.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                        NuiSettingsDivider()
+                        NuiSettingsRow {
+                            HStack {
+                                Text("Push to talk")
+                                Spacer(minLength: 12)
+                                Picker("Push to talk", selection: $pushToTalkHotkey) {
+                                    ForEach(pushToTalkOptions) { hotkey in
+                                        Text(hotkey.title).tag(hotkey.rawValue)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .frame(width: 180)
+                                .accessibilityIdentifier("settings.pushToTalkHotkey")
+                                .onChange(of: pushToTalkHotkey) {
+                                    postHotkeysChanged()
+                                }
+                            }
+                        }
+                        Text("Hold from any app to dictate; release to send. The reply stays on screen silently.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                        NuiSettingsDivider()
+                        NuiSettingsRow {
+                            HStack {
+                                Text("Push to talk & speak")
+                                Spacer(minLength: 12)
+                                Picker("Push to talk & speak", selection: $pushToTalkSpeakHotkey) {
+                                    ForEach(pushToTalkSpeakOptions) { hotkey in
+                                        Text(hotkey.title).tag(hotkey.rawValue)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .frame(width: 180)
+                                .accessibilityIdentifier("settings.pushToTalkSpeakHotkey")
+                                .onChange(of: pushToTalkSpeakHotkey) {
+                                    postHotkeysChanged()
+                                }
+                            }
+                        }
+                        Text("Hold from any app to dictate; release to send and read the reply aloud as it streams.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                        NuiSettingsDivider()
+                        hotkeyPermissionRow
+                    }
+                    #endif
 
                     if model.profile?.kind == .openWebUI {
                         NuiSettingsCard("Voice") {
@@ -334,28 +421,6 @@ struct SettingsView: View {
                                 .accessibilityIdentifier("settings.haptics")
                         }
                         #endif
-                        #if os(macOS)
-                        NuiSettingsDivider()
-                        NuiSettingsRow {
-                            HStack {
-                                Text("Quick Chat hotkey")
-                                Spacer(minLength: 12)
-                                Picker("Quick Chat hotkey", selection: $quickChatHotkey) {
-                                    ForEach(QuickChatHotkey.allCases) { hotkey in
-                                        Text(hotkey.title).tag(hotkey.rawValue)
-                                    }
-                                }
-                                .labelsHidden()
-                                .frame(width: 180)
-                                .onChange(of: quickChatHotkey) {
-                                    NotificationCenter.default.post(
-                                        name: .nuiQuickChatHotkeyChanged,
-                                        object: nil
-                                    )
-                                }
-                            }
-                        }
-                        #endif
                     }
 
                     if showsServerCard {
@@ -415,7 +480,7 @@ struct SettingsView: View {
                             "Archived Chats",
                             identifier: "settings.archivedChats"
                         ) {
-                            dismiss()
+                            closeSettings()
                             DispatchQueue.main.async {
                                 model.archivedPresented = true
                             }
@@ -435,7 +500,7 @@ struct SettingsView: View {
                             Task {
                                 do {
                                     try await model.signOut()
-                                    dismiss()
+                                    closeSettings()
                                 } catch {
                                     errorMessage = "Sign-out could not remove the saved credential."
                                 }
@@ -471,22 +536,6 @@ struct SettingsView: View {
                     openURL(url)
                 }
             }
-            .navigationTitle("Settings")
-            .tint(NuiColors.accent)
-            .toolbar {
-                #if os(iOS)
-                ToolbarItem(placement: .topBarTrailing) {
-                    closeButton
-                }
-                #else
-                ToolbarItem(placement: .primaryAction) {
-                    closeButton
-                }
-                #endif
-            }
-            #if os(macOS)
-            .frame(minWidth: 440, minHeight: 420)
-            #endif
             .sheet(isPresented: $backendPresented) {
                 BackendSettingsView()
             }
@@ -543,7 +592,7 @@ struct SettingsView: View {
                 Button("Remove Connection", role: .destructive) {
                     do {
                         try model.removeConnection()
-                        dismiss()
+                        closeSettings()
                     } catch {
                         errorMessage = "The connection could not be removed."
                     }
@@ -553,17 +602,117 @@ struct SettingsView: View {
                 Text("The server profile and its saved credentials will be removed from this device.")
             }
         }
+        .navigationTitle("Settings")
+        .tint(NuiColors.accent)
+        .toolbar {
+            #if os(iOS)
+            ToolbarItem(placement: .topBarTrailing) {
+                closeButton
+            }
+            #else
+            ToolbarItem(placement: .primaryAction) {
+                closeButton
+            }
+            #endif
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 420)
+        #endif
+    }
+
+    private func closeSettings() {
+        if let onClose {
+            onClose()
+        } else {
+            dismiss()
+        }
     }
 
     private var closeButton: some View {
         Button {
-            dismiss()
+            closeSettings()
         } label: {
             Image(systemName: "xmark")
         }
         .accessibilityLabel("Close settings")
         .accessibilityIdentifier("settings.close")
     }
+
+    #if os(macOS)
+    private func postHotkeysChanged() {
+        NotificationCenter.default.post(
+            name: .nuiQuickChatHotkeyChanged,
+            object: nil
+        )
+    }
+
+    private func refreshHotkeyPermission() {
+        hotkeyPermissionGranted = GlobalHotkeyPermission.hasAccess
+    }
+
+    private var quickChatHotkeyOptions: [QuickChatHotkey] {
+        let talk = PushToTalkHotkey(rawValue: pushToTalkHotkey) ?? .controlSpace
+        let current = QuickChatHotkey(rawValue: quickChatHotkey) ?? .optionSpace
+        return QuickChatHotkey.allCases.filter {
+            !$0.conflicts(with: talk) || $0 == current
+        }
+    }
+
+    private var pushToTalkOptions: [PushToTalkHotkey] {
+        let toggle = QuickChatHotkey(rawValue: quickChatHotkey) ?? .optionSpace
+        let current = PushToTalkHotkey(rawValue: pushToTalkHotkey) ?? .controlSpace
+        return PushToTalkHotkey.talkOptions.filter {
+            !toggle.conflicts(with: $0) || $0 == current
+        }
+    }
+
+    private var pushToTalkSpeakOptions: [PushToTalkHotkey] {
+        let current = PushToTalkHotkey(rawValue: pushToTalkSpeakHotkey)
+            ?? .shiftControlSpace
+        return PushToTalkHotkey.speakOptions.contains(current)
+            ? PushToTalkHotkey.speakOptions
+            : PushToTalkHotkey.speakOptions + [current]
+    }
+
+    private var hotkeyPermissionRow: some View {
+        NuiSettingsRow {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Global hotkey access")
+                    Text(
+                        hotkeyPermissionGranted
+                            ? "Granted — hold hotkeys work from any app."
+                            : "Needs Accessibility or Input Monitoring access."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                if !hotkeyPermissionGranted {
+                    Button("Request") {
+                        GlobalHotkeyPermission.requestAccess()
+                        refreshHotkeyPermission()
+                    }
+                    .accessibilityIdentifier("settings.hotkeyAccessRequest")
+                    Button("Open Settings") {
+                        GlobalHotkeyPermission.openAccessibilitySettings()
+                    }
+                    .accessibilityIdentifier("settings.hotkeyAccessSettings")
+                }
+            }
+        }
+        .onAppear {
+            refreshHotkeyPermission()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: NSApplication.didBecomeActiveNotification
+            )
+        ) { _ in
+            refreshHotkeyPermission()
+        }
+    }
+    #endif
 
     private var showsServerCard: Bool {
         model.administration.hasAny
