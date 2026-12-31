@@ -1889,7 +1889,8 @@ private fun ChatComposerBar(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp),
+                                .height(48.dp)
+                                .padding(end = 16.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Row(
@@ -1961,7 +1962,7 @@ private fun ChatComposerBar(
                             }
                         }
 
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
 
                         if (holdPressed) {
                             Spacer(Modifier.width(48.dp))
